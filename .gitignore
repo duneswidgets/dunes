@@ -1,0 +1,38 @@
+# Build results
+/target/
+/dist/
+
+# The website lives in a repository of its own
+/website/
+
+# Tools, logs and editors
+/.bugagent/
+/.claude/
+/.vscode/
+/.idea/
+*.log
+*.tmp
+Thumbs.db
+desktop.ini
+
+# Keys, sign-ins and other secrets. Never commit these
+.env
+.env.*
+.dev.vars
+*.pem
+*.key
+*.pfx
+*.p12
+client_secret*.json
+client_id*.json
+credentials*.json
+accounts.dat
+
+# What Dunes saves on a PC
+layout*.json
+quote.json
+/Sketches/
+/Gallery/
+
+# Posts and pictures for social media stay on this PC
+/marketing/
