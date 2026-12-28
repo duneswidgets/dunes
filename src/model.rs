@@ -288,8 +288,42 @@ pub struct Spec {
     /// Square or rectangle, where that is not how the widget comes.
     #[serde(default, skip_serializing_if = "Form::plain")]
     pub form: Form,
+    /// The world the card lives in, where that is not its own.
+    #[serde(default, skip_serializing_if = "Realm::plain")]
+    pub world: Realm,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub script: String,
+}
+/// A look that any widget can take on. See `worlds`.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Realm {
+    /// The way the widget was drawn first.
+    #[default]
+    Own,
+    Dusk,
+    Print,
+    Metro,
+}
+impl Realm {
+    pub const ALL: [Realm; 4] = [Realm::Own, Realm::Dusk, Realm::Print, Realm::Metro];
+    pub const NAMES: [&'static str; 4] = ["Original", "Dusk", "Print", "Metro"];
+    fn plain(&self) -> bool {
+        *self == Realm::Own
+    }
+    /// Milliseconds between two frames. Scenery behind a list needs fewer than a whole scene.
+    pub fn beat(self, scene: bool) -> u32 {
+        match (self, scene) {
+            (Realm::Own, _) => u32::MAX,
+            (Realm::Dusk, true) => 66,
+            (Realm::Dusk, _) => 100,
+            // Paper is moved by hand and lights switch, so both step on purpose.
+            (Realm::Print, true) => 125,
+            (Realm::Print, _) => 166,
+            (Realm::Metro, true) => 80,
+            (Realm::Metro, _) => 125,
+        }
+    }
 }
 fn alone(v: &u32) -> bool {
     *v == 0
@@ -378,7 +412,13 @@ impl Spec {
             _ => 1.,
         }
     }
+    /// Dusk and Metro are places at night. Paper is light unless asked otherwise.
     pub fn dark(&self, global: bool) -> bool {
+        match self.world {
+            Realm::Dusk | Realm::Metro => return true,
+            Realm::Print => return self.theme == Theme::Dark,
+            Realm::Own => (),
+        }
         match self.theme {
             Theme::Auto => global,
             Theme::Dark => true,
@@ -427,6 +467,7 @@ impl Spec {
             style: 0,
             mode: 0,
             form: Form::Auto,
+            world: Realm::Own,
             size: 0,
             twelve: false,
             seconds: false,
@@ -717,6 +758,14 @@ impl Tile {
     }
     /// Milliseconds until the next useful frame.
     pub fn interval(&self, now: &DateTime<Local>) -> u32 {
+        let own = self.pace(now);
+        if self.spec.motion == Motion::Still {
+            own
+        } else {
+            own.min(self.spec.world.beat(crate::scenes::known(self.kind())))
+        }
+    }
+    fn pace(&self, now: &DateTime<Local>) -> u32 {
         let still = self.spec.motion == Motion::Still;
         let smooth = self.spec.motion == Motion::Sweep;
         let minute = (60 - now.second()) * 1000;

@@ -331,6 +331,17 @@ fn water(c: &mut Canvas, t: &Tile, now: &DateTime<Local>, goal: i64, v: i64) {
     c.center(&format!("{v} of {goal}"), 90., 145., 92., 17., 1, WHITE);
     c.center("glasses", 90., 162., 92., 11., 0, 0xb8ffffff);
 }
+/// Size and free space of a drive, unless it is not there.
+pub fn room(letter: &str) -> Option<(u64, u64)> {
+    if cfg!(test) {
+        return Some((512 << 30, 171 << 30));
+    }
+    let (mut total, mut free) = (0u64, 0u64);
+    let path = wide(&format!("{letter}:\\"));
+    let ok =
+        unsafe { GetDiskFreeSpaceExW(path.as_ptr(), std::ptr::null_mut(), &mut total, &mut free) };
+    (ok != 0 && total > 0).then(|| (total, free.min(total)))
+}
 /// The last round number a counter has passed and the next one: 10, 50, 100, 500...
 pub fn marks(n: i64) -> (i64, i64) {
     let (mut last, mut next) = (0, 10);
@@ -493,18 +504,9 @@ pub fn paint(c: &mut Canvas, t: &Tile, now: &DateTime<Local>) {
                 70.,
                 &[(0., 0xff262c42), (1., 0xff10131f)],
             );
-            let (mut total, mut free) = (0u64, 0u64);
-            let ok = unsafe {
-                GetDiskFreeSpaceExW(
-                    wide(&format!("{}:\\", s.text)).as_ptr(),
-                    std::ptr::null_mut(),
-                    &mut total,
-                    &mut free,
-                )
-            } != 0
-                && total > 0;
-            #[cfg(test)]
-            let (total, free) = (512u64 << 30, 171u64 << 30);
+            let found = room(&s.text);
+            let ok = found.is_some();
+            let (total, free) = found.unwrap_or_default();
             let used = if ok {
                 1. - free as f32 / total as f32
             } else {

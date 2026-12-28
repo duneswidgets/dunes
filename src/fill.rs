@@ -470,7 +470,8 @@ fn edge(
     h: usize,
     [x0, y0, x1, y1]: [f32; 4],
 ) {
-    if y0 == y1 {
+    // A point that is not a number has no place on the card.
+    if y0 == y1 || !(x0 + y0 + x1 + y1).is_finite() {
         return;
     }
     let (dir, x0, y0, x1, y1) = if y0 < y1 {

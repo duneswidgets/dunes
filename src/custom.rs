@@ -4,7 +4,7 @@ use crate::model::Kind::Coffee;
 use crate::{
     draw::*,
     gallery::{Action::*, *},
-    model::{Form, Kind::*, Motion, Spec, Theme},
+    model::{Form, Kind::*, Motion, Realm, Spec, Theme},
 };
 
 pub const PALETTE: [&str; 8] = [
@@ -92,6 +92,7 @@ pub fn choose(s: &mut Spec, group: usize, i: usize) {
         6 => s.seconds = i == 1,
         8 => s.mode = i as u8,
         9 => *s = s.clone().shaped(FORMS[i]),
+        10 => s.world = Realm::ALL[i],
         _ => (),
     }
 }

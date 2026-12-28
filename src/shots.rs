@@ -114,7 +114,9 @@ fn compose(name: &str, page: &Page, l: &Layout, now: &DateTime<Local>) {
         }
         for (n, slot) in list(page, l).iter().enumerate() {
             let t = if page.tab == 0 && slot.id < ALL.len() {
-                tile(ALL[slot.id], now)
+                let mut t = tile(ALL[slot.id], now);
+                t.spec.world = page.world;
+                t
             } else if page.tab == 0 {
                 Tile::new(l.installed[slot.id - ALL.len()].clone(), false)
             } else {
@@ -259,6 +261,14 @@ fn shots() {
                     &l,
                     &now,
                 );
+            }
+            for world in &Realm::ALL[1..] {
+                let page = Page {
+                    world: *world,
+                    ..Default::default()
+                };
+                let w = Realm::NAMES[*world as usize].to_lowercase();
+                compose(&format!("gallery-{w}-{name}"), &page, &l, &now);
             }
             let p = pane(&l, (1500., 800.));
             let mut c = Canvas::new((p.w * 1.25) as i32, (p.h * 1.25) as i32, 1.25);
@@ -446,8 +456,9 @@ fn shots() {
 fn repeated_frames_look_the_same() {
     let token = startup();
     for now in [at(17, 52), at(13, 5), at(23, 40)] {
-        for k in ALL {
-            let t = tile(k, &now);
+        for (k, world) in ALL.into_iter().flat_map(|k| Realm::ALL.map(|w| (k, w))) {
+            let mut t = tile(k, &now);
+            t.spec.world = world;
             let read = || {
                 let c = widgets::card(&t, 1.25, &now);
                 c.flush();
@@ -460,7 +471,11 @@ fn repeated_frames_look_the_same() {
             let later = read();
             let off = first.iter().zip(&later).map(|(a, b)| a.abs_diff(*b)).max();
             // Laying one blended copy instead of several layers rounds a little differently.
-            assert!(off < Some(14), "{} differs by {off:?}", k.name());
+            assert!(
+                off < Some(14),
+                "{} in {world:?} differs by {off:?}",
+                k.name()
+            );
         }
     }
     widgets::relax();
@@ -559,15 +574,111 @@ fn classics() {
     widgets::relax();
     unsafe { windows_sys::Win32::Graphics::GdiPlus::GdiplusShutdown(token) }
 }
+/// Every widget in one world. `cargo test in_world`
+fn world_sheets(world: Realm, name: &str) {
+    let _token = startup();
+    std::fs::create_dir_all("target/shots").unwrap();
+    vitals::set(busy());
+    let now = at(18, 26);
+    for (form, shape, cols, each) in [(Form::Square, "s", 7, 35), (Form::Rectangle, "r", 8, 24)] {
+        for (i, part) in ALL.chunks(each).enumerate() {
+            let all: Vec<_> = part
+                .iter()
+                .map(|k| {
+                    let mut t = tile(*k, &now);
+                    t.spec = t.spec.shaped(form);
+                    t.spec.world = world;
+                    (t, now)
+                })
+                .collect();
+            sheet(&format!("world-{name}-{shape}{i}"), cols, 1.15, &all);
+        }
+    }
+    // The scenes that were drawn for one widget each, large, by day and by night.
+    let own = [
+        Kind::Clock,
+        Kind::Digital,
+        Kind::World,
+        Kind::Progress,
+        Kind::Timer,
+        Kind::Stopwatch,
+        Kind::Countdown,
+        Kind::Weather,
+        Kind::Cpu,
+        Kind::Memory,
+        Kind::Network,
+        Kind::Disk,
+        Kind::Uptime,
+    ];
+    for (when, now) in [
+        ("day", at(13, 5)),
+        ("dusk", at(18, 26)),
+        ("night", at(23, 40)),
+    ] {
+        let mut all = vec![];
+        for form in [Form::Square, Form::Rectangle] {
+            for k in own {
+                if form == Form::Rectangle && when != "dusk" {
+                    continue;
+                }
+                let mut t = tile(k, &now);
+                t.spec = t.spec.shaped(form);
+                t.spec.world = world;
+                t.forecast.code = if when == "dusk" { 63 } else { 2 };
+                all.push((t, now));
+            }
+        }
+        sheet(
+            &format!("scene-{name}-{when}"),
+            if when == "dusk" { 7 } else { 5 },
+            1.35,
+            &all,
+        );
+    }
+    widgets::relax();
+}
+/// The picture of the styles in the README.
+#[test]
+fn styles() {
+    let _token = startup();
+    std::fs::create_dir_all("target/shots").unwrap();
+    vitals::set(busy());
+    let now = at(18, 12);
+    let mut all = vec![];
+    for world in &Realm::ALL[1..] {
+        for k in [Kind::Weather, Kind::Timer, Kind::Digital, Kind::Disk] {
+            let mut t = tile(k, &now);
+            t.spec = t.spec.shaped(Form::Rectangle);
+            t.spec.world = *world;
+            all.push((t, now));
+        }
+    }
+    sheet("styles", 4, 1.25, &all);
+    widgets::relax();
+}
+#[test]
+fn in_world_dusk() {
+    world_sheets(Realm::Dusk, "dusk")
+}
+#[test]
+fn in_world_print() {
+    world_sheets(Realm::Print, "print")
+}
+#[test]
+fn in_world_metro() {
+    world_sheets(Realm::Metro, "metro")
+}
 /// Cost of one frame of each moving card. `cargo test --release pace -- --ignored --nocapture`
 #[test]
 #[ignore = "prints timings"]
 fn pace() {
     let token = startup();
     let now = at(17, 52);
+    let which: usize = std::env::var("DUNES_WORLD").map_or(0, |v| v.parse().unwrap());
     let mut total = 0.;
     for k in ALL {
-        let t = tile(k, &now);
+        let mut t = tile(k, &now);
+        t.spec.world = Realm::ALL[which];
         widgets::card(&t, 1.25, &now);
         let start = std::time::Instant::now();
         for i in 0..20 {
@@ -616,6 +727,7 @@ fn soak() {
         t.spec = t.spec.clone().shaped(form);
         let mut go = |from: i64, n: i64| {
             for i in from..from + n {
+                t.spec.world = Realm::ALL[(i / 100 % 4) as usize];
                 // Days pass, pages turn and sizes change, so every cache has to let go.
                 t.page = (i / 50 % 9) as u8;
                 let scale = [1.25, 1., 1.5, 0.8][(i / 400) as usize % 4];
@@ -1233,7 +1345,10 @@ fn any_words_are_fine() {
                 for w in words {
                     for w in [w.to_string(), w.repeat(40)] {
                         let _ = crate::more::answer(&mut t, what, &w, &now);
-                        widgets::card(&t, 1., &now);
+                        for world in Realm::ALL {
+                            t.spec.world = world;
+                            widgets::card(&t, 1., &now);
+                        }
                         let spec = t.spec.clone().validate();
                         assert!(spec.is_ok(), "{} after {w:?}: {spec:?}", k.name());
                     }
@@ -1274,6 +1389,7 @@ fn clicks_anywhere_are_fine() {
             t.spec = t.spec.clone().shaped(form);
             let (w, h) = (t.spec.wide() as u32, t.spec.high() as u32);
             for i in 0..160 {
+                t.spec.world = Realm::ALL[i / 8 % 4];
                 t.transition = now.timestamp_millis();
                 crate::App::activate(&mut t, roll(w) as f32, roll(h) as f32);
                 if i % 8 == 0 {
@@ -1289,4 +1405,43 @@ fn clicks_anywhere_are_fine() {
     }
     widgets::relax();
     unsafe { windows_sys::Win32::Graphics::GdiPlus::GdiplusShutdown(token) }
+}
+
+/// Every scene at odd hours, in odd states and with nothing known at all.
+#[test]
+fn scenes_stand_anything() {
+    let _token = startup();
+    for world in Realm::ALL {
+        for form in [Form::Square, Form::Rectangle] {
+            for k in ALL {
+                for (h, m) in [(0, 0), (5, 59), (12, 0), (19, 7), (23, 59)] {
+                    let now = at(h, m);
+                    let mut t = tile(k, &now);
+                    t.spec = t.spec.clone().shaped(form);
+                    t.spec.world = world;
+                    t.spec.twelve = h % 2 == 1;
+                    if h == 0 {
+                        t = Tile::new(t.spec, false);
+                    }
+                    for (anchor, text) in [
+                        (None, None),
+                        (Some(now.timestamp()), Some("")),
+                        (Some(now.timestamp() + 5), Some("2026-10-14")),
+                        (Some(i64::MAX), Some("9999-12-31")),
+                        (Some(i64::MIN), Some("0001-01-01")),
+                        (Some(now.timestamp() - 400_000), Some("-720")),
+                    ] {
+                        if matches!(k, Kind::Timer | Kind::Stopwatch) {
+                            t.anchor = anchor;
+                        }
+                        if let (Kind::World | Kind::Countdown | Kind::Disk, Some(v)) = (k, text) {
+                            t.spec.text = v.into();
+                        }
+                        widgets::card(&t, 1., &now);
+                    }
+                }
+            }
+        }
+    }
+    widgets::relax();
 }

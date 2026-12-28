@@ -31,6 +31,7 @@ mod orbit;
 mod panel;
 mod popup;
 mod reef;
+mod scenes;
 mod setup;
 #[cfg(test)]
 mod shots;
@@ -48,6 +49,7 @@ mod vitals;
 mod weather;
 mod widgets;
 mod wizard;
+mod worlds;
 
 use crate::{
     draw::*,
@@ -1603,6 +1605,12 @@ impl App {
             self.add(s)
         }
     }
+    /// A widget in the shape and the world that are chosen in the gallery.
+    fn dressed(&self, s: Spec) -> Spec {
+        let mut s = s.shaped(self.page.form);
+        s.world = self.page.world;
+        s
+    }
     unsafe fn add(&mut self, s: Spec) {
         let name = s.kind.name();
         let mut tile = Tile::new(s, self.page.panel);
@@ -2048,6 +2056,26 @@ impl App {
                 self.stage.enter(clock_ms());
                 self.page.status.clear();
             }
+            Wear(realm) => {
+                if self.page.tab == 0 {
+                    self.page.world = realm;
+                    for t in &mut self.previews {
+                        t.spec.world = realm;
+                    }
+                    self.stage.sprites.clear();
+                    self.stage.enter(clock_ms());
+                    self.page.status.clear();
+                } else {
+                    let panel = self.page.tab == 2;
+                    for t in self.layout.tiles.iter_mut().filter(|t| t.panel == panel) {
+                        t.spec.world = realm;
+                    }
+                    self.changed();
+                    let name = Realm::NAMES[realm as usize];
+                    self.say(format!("Every widget here now wears {name}"));
+                    return;
+                }
+            }
             Target(panel) => {
                 self.page.panel = panel;
                 if let Some(e) = &mut self.page.editor {
@@ -2081,11 +2109,11 @@ impl App {
                 }
             }
             Installed(i) => {
-                self.add(self.layout.installed[i].clone().shaped(self.page.form));
+                self.add(self.dressed(self.layout.installed[i].clone()));
                 return;
             }
             Add(kind) => {
-                self.add(Spec::template(kind).shaped(self.page.form));
+                self.add(self.dressed(Spec::template(kind)));
                 return;
             }
             Manage(i) => {
@@ -2778,11 +2806,11 @@ impl App {
                 Some(Manage(i) | Use(i)) => self.manage(i, h),
                 Some(Installed(i)) => {
                     self.editor(None);
-                    self.preview(Ok(self.layout.installed[i].clone().shaped(self.page.form)))
+                    self.preview(Ok(self.dressed(self.layout.installed[i].clone())))
                 }
                 Some(Add(kind)) => {
                     self.editor(None);
-                    self.preview(Ok(Spec::template(kind).shaped(self.page.form)))
+                    self.preview(Ok(self.dressed(Spec::template(kind))))
                 }
                 _ => (),
             },

@@ -11,7 +11,7 @@ The weather has weather. The fish get hungry. The planets are where they really 
 [![Website](https://img.shields.io/badge/Website-duneswidgets.github.io-3a2a63?style=for-the-badge)](https://duneswidgets.github.io)
 [![Buy me a coffee](https://img.shields.io/badge/Buy_me_a-coffee-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/haaardikkk)
 
-![Rust](https://img.shields.io/badge/Rust-no_webview-b5516a) ![One file](https://img.shields.io/badge/one_file-5.0_MB-b5516a) ![License](https://img.shields.io/badge/license-MIT-b5516a) ![Tracking](https://img.shields.io/badge/tracking-none-b5516a)
+![Rust](https://img.shields.io/badge/Rust-no_webview-b5516a) ![One file](https://img.shields.io/badge/one_file-5.2_MB-b5516a) ![License](https://img.shields.io/badge/license-MIT-b5516a) ![Tracking](https://img.shields.io/badge/tracking-none-b5516a)
 
 </div>
 
@@ -22,6 +22,12 @@ The weather has weather. The fish get hungry. The planets are where they really 
 Every widget comes as a square and as a rectangle. Right-click to switch. The solar system adds distances, the moon adds the nights ahead, the clock adds sunrise and sunset.
 
 <img src="docs/shapes.gif" alt="Widgets growing from squares into rectangles" width="100%">
+
+## Four styles for every widget
+
+Keep the original look, or move a widget into **Dusk**, a harbor at night, **Print**, cut paper under a red sun, or **Metro**, a board of small lights. The scenery is alive and it means something: the candle burns down with your timer, lit windows are memory in use, the ship carries what is on your drive.
+
+<img src="docs/styles.png" alt="Weather, timer, clock and storage in the styles Dusk, Print and Metro" width="100%">
 
 ## A calendar worth looking at
 

@@ -70,8 +70,10 @@ fn font(size: f32, style: u8) -> *mut GpFont {
                 (1, _) => ["Segoe UI Variable Text Semibold", "Segoe UI Semibold"],
                 (3, _) => ["Segoe Fluent Icons", "Segoe MDL2 Assets"],
                 (4, _) => ["Segoe UI Variable Display Light", "Segoe UI Light"],
-                (5, _) => ["Georgia", "Times New Roman"],
+                (5 | 10, _) => ["Georgia", "Times New Roman"],
                 (6, _) => ["Bahnschrift SemiBold", "Segoe UI Semibold"],
+                (8, _) => ["Bahnschrift", "Segoe UI"],
+                (9, _) => ["Bahnschrift Light", "Segoe UI Light"],
                 (7, _) => ["Segoe Print", "Segoe UI"],
                 (_, true) => ["Segoe UI Variable Display", "Segoe UI"],
                 _ => ["Segoe UI Variable Text", "Segoe UI"],
@@ -84,7 +86,7 @@ fn font(size: f32, style: u8) -> *mut GpFont {
             GdipCreateFont(
                 family,
                 size,
-                if style == 2 { 1 } else { 0 },
+                if style == 2 || style == 10 { 1 } else { 0 },
                 UnitPixel,
                 &mut font,
             );
@@ -273,6 +275,10 @@ pub struct Canvas {
     pub dark: bool,
     /// Width of the card being painted, so its background reaches both edges.
     pub card: f32,
+    /// The lettering of a world.
+    pub realm: crate::model::Realm,
+    /// What stirs behind the words. Painted once, after the first fill of the whole card.
+    pub air: std::cell::Cell<Option<crate::worlds::Air>>,
     pub dc: HDC,
     g: *mut GpGraphics,
     image: *mut GpBitmap,
@@ -319,6 +325,8 @@ impl Canvas {
         Self {
             dark: NIGHT.get(),
             card: 180.,
+            realm: Default::default(),
+            air: Default::default(),
             dc: s.dc,
             g: s.g,
             image: s.image,
@@ -391,6 +399,34 @@ impl Canvas {
             _ => col,
         }
     }
+    /// The letters of a world in place of the usual ones, about as wide.
+    fn face(&self, size: f32, style: u8) -> (f32, u8) {
+        use crate::model::Realm;
+        match (self.realm, style) {
+            // Thin serifs break up in small print.
+            (Realm::Print, 0) if size < 15. => (size, 0),
+            (Realm::Print, 1 | 2) if size < 14. => (size, style),
+            (Realm::Print, 0 | 4 | 6) => (size * 0.96, 5),
+            (Realm::Print, 1 | 2) if size >= 17. => (size * 0.98, 5),
+            (Realm::Print, 1 | 2) => (size * 0.9, 10),
+            (Realm::Metro, 0) => (size, 8),
+            (Realm::Metro, 1 | 2) => (size, 6),
+            (Realm::Metro, 4) => (size, 9),
+            _ => (size, style),
+        }
+    }
+    /// Let the world in once the card has its ground.
+    fn stir(&self, x: f32, y: f32, w: f32, h: f32, base: u32) {
+        let Some(a) = self.air.get() else { return };
+        if x > 0.5 || y > 0.5 || x + w < self.card - 0.5 || y + h < a.high - 0.5 || base >> 24 < 200
+        {
+            return;
+        }
+        self.air.set(None);
+        if !a.quiet {
+            crate::worlds::breathe(self, a, base);
+        }
+    }
     pub fn origin(&self) -> (f32, f32) {
         let [x, y, _] = self.tf.borrow().last().unwrap().1;
         (x, y)
@@ -457,6 +493,10 @@ impl Canvas {
         }
     }
     pub fn rect(&self, x: f32, y: f32, w: f32, h: f32, r: f32, c: u32) {
+        self.fill_rect(x, y, w, h, r, c);
+        self.stir(x, y, w, h, c);
+    }
+    fn fill_rect(&self, x: f32, y: f32, w: f32, h: f32, r: f32, c: u32) {
         if let Some(mut a) = self.area() {
             let c = self.tone(c);
             let r = r.min(w / 2.).min(h / 2.);
@@ -492,6 +532,10 @@ impl Canvas {
         }
     }
     pub fn grad(&self, w: f32, h: f32, r: f32, top: u32, bottom: u32) {
+        self.fill_grad(w, h, r, top, bottom);
+        self.stir(0., 0., w, h, mix(top, bottom, 0.5));
+    }
+    fn fill_grad(&self, w: f32, h: f32, r: f32, top: u32, bottom: u32) {
         unsafe {
             let p = Self::rounded(0., 0., w, h, r);
             let mut b = null_mut();
@@ -515,6 +559,10 @@ impl Canvas {
     }
     /// A gradient through any number of stops, along `angle` degrees (90 is down).
     pub fn blend(&self, x: f32, y: f32, w: f32, h: f32, r: f32, angle: f32, stops: &[(f32, u32)]) {
+        self.fill_blend(x, y, w, h, r, angle, stops);
+        self.stir(x, y, w, h, mix(stops[0].1, stops[stops.len() - 1].1, 0.5));
+    }
+    fn fill_blend(&self, x: f32, y: f32, w: f32, h: f32, r: f32, angle: f32, stops: &[(f32, u32)]) {
         if r <= 0. {
             let fill = |c: &Canvas| {
                 if let Some(mut a) = c.area() {
@@ -1215,6 +1263,7 @@ impl Canvas {
     }
     /// Width of a single line, measured the way `text` lays it out.
     pub fn measure(&mut self, s: &str, size: f32, style: u8) -> f32 {
+        let (size, style) = self.face(size, style);
         let font = font(size, style);
         let chars = wide(s);
         let area = RectF {
@@ -1257,6 +1306,7 @@ impl Canvas {
         al: i32,
         shaded: bool,
     ) {
+        let (size, style) = self.face(size, style);
         let shade = |c: &mut Canvas, x: f32, y: f32| {
             let a = (col >> 24) as f32 / 255.;
             let soft = [(2., 0.10), (1.2, 0.15), (0.6, 0.18)];

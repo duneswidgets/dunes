@@ -493,7 +493,7 @@ pub fn paint(c: &mut Canvas, t: &Tile, now: &DateTime<Local>, dark: bool) {
             let col = s.accent(0xffffac31);
             let left = t.seconds(now.timestamp());
             let run = t.anchor.is_some();
-            let end = *now + Duration::seconds(left);
+            let end = *now + Duration::seconds(left.min(40_000_000));
             head(
                 c,
                 NIGHTLY,

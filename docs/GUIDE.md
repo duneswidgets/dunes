@@ -24,6 +24,16 @@ The installer is `Dunes.exe` under another name. Any copy whose file name contai
 
 Every widget comes as a square and as a rectangle. The rectangle shows more: the calendar adds the day you picked and its events, the solar system lists how far away each planet is, the clock adds sunrise, sunset and the week. Choose **Mixed**, **Squares** or **Rectangles** at the top of the gallery before adding one. Right-click a widget on the desktop to change its shape, or use **Shape** under **Appearance**.
 
+### Styles
+
+Every widget can also wear one of three other styles. Choose **Original**, **Dusk**, **Print** or **Metro** at the top of the gallery before adding one, or above the preview when you edit a widget. The same buttons on the **On the desktop** and **Glass pane** pages restyle everything there at once, and **Original** brings the first look back.
+
+- **Dusk** is a harbor at night: lamps, boats and water that repeats what stands above it.
+- **Print** is cut paper in four inks. The sun stands where it stands outside.
+- **Metro** is a board of small lights with a train passing below.
+
+Thirteen widgets have a scene of their own, and what moves in it means something: lit windows are memory in use, the skyline is the last minute of the processor, the candle or the hourglass is the time that is left, containers on the ship are the space in use on the drive, and boats, paper planes or trains follow the speed of your network. **Motion → Still** stops the scenery of a widget.
+
 ![The rectangles](shapes.png)
 
 ## What moves, and why

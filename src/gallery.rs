@@ -48,6 +48,8 @@ pub enum Action {
     Target(bool),
     /// The shape of new widgets.
     Shape(Form),
+    /// The world of new widgets, or of everything on the desktop or in the pane.
+    Wear(Realm),
     Add(Kind),
     Import,
     Installed(usize),
@@ -89,6 +91,8 @@ pub struct Page {
     pub panel: bool,
     /// The shape that new widgets get.
     pub form: Form,
+    /// The world they live in.
+    pub world: Realm,
     pub status: String,
     pub editor: Option<Editor>,
 }
@@ -321,6 +325,51 @@ fn segments(
         at += w;
     }
 }
+/// The four worlds, each with a small window into it.
+fn worlds(
+    c: &mut Canvas,
+    h: &mut Hits,
+    x: f32,
+    y: f32,
+    on: Option<Realm>,
+    go: fn(usize) -> Action,
+) {
+    let l = look();
+    let night = NIGHT.get();
+    for (i, realm) in Realm::ALL.into_iter().enumerate() {
+        let x = x + i as f32 * 92.;
+        let here = on == Some(realm);
+        c.rect(x, y, 88., 28., 14., if here { l.ink } else { l.soft });
+        let ink = match (here, night) {
+            (false, _) => l.sub,
+            (_, true) => 0xff14161e,
+            _ => 0xffffffff,
+        };
+        let (a, b, dot) = match realm {
+            Realm::Own => (0xffff9a56, 0xfff0506a, 0xfffff0d0),
+            Realm::Dusk => (0xff2b3a6b, 0xffffb070, 0xffffe2a6),
+            Realm::Print => (0xfffff3da, 0xff1b7566, 0xffcf3f26),
+            Realm::Metro => (0xff142a32, 0xff030a0e, 0xff5df0d8),
+        };
+        c.blend(
+            x + 5.,
+            y + 5.,
+            18.,
+            18.,
+            9.,
+            90.,
+            &[(0., a), (0.62, a), (0.63, b), (1., b)],
+        );
+        c.dot(x + 14., y + 13.5, 3.4, dot);
+        c.label(Realm::NAMES[i], x + 28., y + 13.5, 58., 12.5, 1, ink);
+        h.push(([x, y, 90., 30.], go(i)));
+    }
+}
+/// The world that all of these widgets share.
+fn shared<'a>(mut all: impl Iterator<Item = &'a Tile>) -> Option<Realm> {
+    let first = all.next()?.spec.world;
+    all.all(|t| t.spec.world == first).then_some(first)
+}
 /// Everything that does not scroll: background, sidebar, title and window buttons.
 pub fn chrome(c: &mut Canvas, p: &Page, l: &Layout, hover: Option<Action>) -> Hits {
     let mut hits = Hits::new();
@@ -550,6 +599,13 @@ pub fn chrome(c: &mut Canvas, p: &Page, l: &Layout, hover: Option<Action>) -> Hi
             p.panel as usize,
             false,
         );
+    }
+    if p.tab < ACCOUNTS && (p.tab == 0 || count > 0) {
+        let on = match p.tab {
+            0 => Some(p.world),
+            t => shared(l.tiles.iter().filter(|x| x.panel == (t == 2))),
+        };
+        worlds(c, &mut hits, 702., 63., on, |i| Wear(Realm::ALL[i]));
     }
     if count == 0 && p.tab < ACCOUNTS {
         let y = if banner(p) { 420. } else { 330. };
@@ -1116,19 +1172,11 @@ fn editor(c: &mut Canvas, p: &Page, e: &Editor, h: &mut Hits) {
     let (w, high) = (w * sc, high * sc);
     let x = cx - w / 2.;
     let y = cy - high / 2.;
-    c.center(
-        if !e.form {
-            "Example  ·  Aurora"
-        } else {
-            "Live preview"
-        },
-        cx,
-        176.,
-        365.,
-        15.,
-        1,
-        SUB,
-    );
+    if e.form {
+        worlds(c, h, cx - 182., 160., Some(s.world), |i| Choice(10, i));
+    } else {
+        c.center("Example  ·  Aurora", cx, 176., 365., 15., 1, SUB);
+    }
     // The card itself is composed above this sheet on every frame.
     shadow(c, x, y, w, high, R * sc);
     if e.form {

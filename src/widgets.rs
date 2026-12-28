@@ -1,7 +1,7 @@
 use crate::{
     draw::*,
     live,
-    model::{Kind::*, Motion, Spec, Tile},
+    model::{Kind::*, Motion, Realm, Spec, Tile},
     sky::{self, Sky},
     vitals,
 };
@@ -27,6 +27,7 @@ pub fn relax() {
     crate::news::relax();
     crate::online::relax();
     crate::orbit::relax();
+    crate::worlds::relax();
     crate::draw::relax();
 }
 fn polar(turn: f32, r: f32) -> (f32, f32) {
@@ -196,8 +197,10 @@ fn ring(c: &mut Canvas, t: &Tile, time: &DateTime<Local>) {
     let sec = t.seconds(time.timestamp());
     let ms = time.timestamp_millis();
     let exact = match (t.anchor, timer) {
-        (Some(end), true) => ((end * 1000 - ms).max(0)) as f32 / 1000.,
-        (Some(start), _) => ((ms - start * 1000).max(0) % 60000) as f32 / 1000.,
+        (Some(end), true) => end.saturating_mul(1000).saturating_sub(ms).max(0) as f32 / 1000.,
+        (Some(start), _) => {
+            (ms.saturating_sub(start.saturating_mul(1000)).max(0) % 60000) as f32 / 1000.
+        }
         _ => sec as f32,
     };
     let p = if timer {
@@ -1054,7 +1057,15 @@ pub fn paint(c: &mut Canvas, t: &Tile, time: &DateTime<Local>) {
     c.dark = false;
     let st = c.save(0., 0., 1.);
     c.clip_box(0., 0., w, high);
-    if t.page == 1 && two_faced(k) && !t.roomy() {
+    let world = s.world;
+    c.realm = world;
+    if world != Realm::Own {
+        c.air.set(Some(crate::worlds::air(t, time)));
+    }
+    let own = world != Realm::Own && crate::scenes::paint(c, t, time);
+    if own {
+        // This one has a scene of its own.
+    } else if t.page == 1 && two_faced(k) && !t.roomy() {
         back(c, t, time, w);
     } else {
         if t.roomy() && matches!(k, Custom | Community) {
@@ -1094,6 +1105,11 @@ pub fn paint(c: &mut Canvas, t: &Tile, time: &DateTime<Local>) {
         if t.roomy() && !whole {
             crate::panel::paint(c, t, time, dark);
         }
+    }
+    c.air.set(None);
+    c.realm = Realm::Own;
+    if world != Realm::Own && !own {
+        crate::worlds::develop(c, world, crate::worlds::chosen(s));
     }
     c.round_off(w, high, R);
     c.rim(
