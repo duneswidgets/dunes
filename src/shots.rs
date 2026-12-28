@@ -1445,3 +1445,64 @@ fn scenes_stand_anything() {
     }
     widgets::relax();
 }
+/// Every widget in every style, and strips that a slider can run through, for the website.
+#[test]
+#[ignore = "writes target/looks"]
+fn looks() {
+    let _token = startup();
+    let now = at(18, 12);
+    let which = std::env::var("DUNES_WORLD").map(|v| v.parse::<usize>().unwrap());
+    let worlds: Vec<_> = match which {
+        Ok(i) => vec![Realm::ALL[i]],
+        _ => Realm::ALL.to_vec(),
+    };
+    for world in worlds {
+        let dir = format!(
+            "target/looks/{}",
+            Realm::NAMES[world as usize].to_lowercase()
+        );
+        std::fs::create_dir_all(&dir).unwrap();
+        vitals::set(busy());
+        for k in ALL {
+            for (form, end) in [(Form::Square, "sq"), (Form::Rectangle, "re")] {
+                let mut t = tile(k, &now);
+                t.spec = t.spec.clone().shaped(form);
+                t.spec.world = world;
+                widgets::card(&t, 1., &now);
+                let name = format!("{k:?}").to_lowercase();
+                widgets::card(&t, 3., &now).png(&format!("{dir}/{name}-{end}.png"));
+            }
+        }
+        let strip = |name: &str, n: i32, make: &dyn Fn(i32) -> (Tile, DateTime<Local>)| {
+            let side = 432;
+            let c = Canvas::new(side * n, side, 1.);
+            for i in 0..n {
+                let (mut t, then) = make(i);
+                t.spec = t.spec.clone().shaped(Form::Square);
+                t.spec.world = world;
+                c.over(&widgets::card(&t, 2.4, &then), side * i, 0, 1.);
+            }
+            c.png(&format!("{dir}/strip-{name}.png"));
+        };
+        strip("timer", 26, &|i| {
+            let mut t = tile(Kind::Timer, &now);
+            t.anchor = Some(now.timestamp() + (25 - i as i64) * 60);
+            (t, now)
+        });
+        strip("weather", 24, &|i| {
+            let then = at(i as u32, 0);
+            let mut t = tile(Kind::Weather, &then);
+            let warm = ((i as f32 - 9.) / 24. * std::f32::consts::TAU).sin();
+            t.forecast.temp = (19. + 5. * warm) as _;
+            (t, then)
+        });
+        strip("memory", 21, &|i| {
+            let mut v = busy();
+            v.ram = i as f32 * 5.;
+            v.ram_used = 0.16 * v.ram as f64;
+            vitals::set(v);
+            (tile(Kind::Memory, &now), now)
+        });
+    }
+    widgets::relax();
+}
