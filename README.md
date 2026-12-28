@@ -64,10 +64,10 @@ Aquarium, lava lamp, a dog that runs as fast as your CPU, picture slide, match p
 
 ## Install
 
-<img src="docs/installer.gif" alt="The installer: look, shortcuts, sign-in and done" width="100%">
+<img src="docs/setup.png" alt="The installer in Original, Dusk, Print and Metro" width="100%">
 
 1. Get **[Dunes-Setup.exe](https://github.com/duneswidgets/dunes/releases/latest/download/Dunes-Setup.exe)** and open it. It needs no administrator.
-2. Pick a look, your first widgets, and where Dunes appears. Sign in to Outlook or Teams, or skip it.
+2. Pick one of four styles, your first widgets, and where Dunes appears. Sign in to Outlook or Teams, or skip it.
 3. Right-click any widget to change it. Drop one on another to stack them.
 
 > [!NOTE]

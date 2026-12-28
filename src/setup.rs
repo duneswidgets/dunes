@@ -4,7 +4,7 @@
 use crate::{
     about, account,
     draw::*,
-    model::{Form, Kind, Layout, Spec, Tile},
+    model::{Form, Kind, Layout, Realm, Spec, Tile},
     native::*,
     startup, wizard,
 };
@@ -45,6 +45,8 @@ pub fn asked(exe: &str, args: &[String]) -> Option<Job> {
 #[derive(Clone, Debug)]
 pub struct Wish {
     pub dark: bool,
+    /// The look of everything on the desktop. None leaves widgets that are there as they are.
+    pub world: Option<Realm>,
     pub form: Form,
     pub picks: Vec<Kind>,
     pub city: String,
@@ -57,6 +59,7 @@ impl Default for Wish {
     fn default() -> Self {
         Self {
             dark: false,
+            world: None,
             form: Form::Auto,
             picks: vec![Kind::Weather, Kind::Clock, Kind::Calendar],
             city: String::new(),
@@ -258,8 +261,16 @@ fn apply(l: &mut Layout, w: &Wish) {
     if l.tiles.is_empty() {
         l.tall = true;
     }
+    // Widgets of an older version only change when somebody chose a style here.
+    if let Some(world) = w.world {
+        for t in &mut l.tiles {
+            t.spec.world = world;
+        }
+    }
+    let world = w.world.or(worn(l)).unwrap_or_default();
     for k in &w.picks {
         let mut t = Tile::new(Spec::template(*k).shaped(w.form), false);
+        t.spec.world = world;
         if *k == Kind::Weather && !w.city.trim().is_empty() {
             t.spec.text = w.city.trim().into();
         }
@@ -268,6 +279,11 @@ fn apply(l: &mut Layout, w: &Wish) {
             l.tiles.push(t);
         }
     }
+}
+/// The style that all widgets share, if they do.
+pub fn worn(l: &Layout) -> Option<Realm> {
+    let first = l.tiles.first()?.spec.world;
+    (l.tiles.iter().all(|t| t.spec.world == first)).then_some(first)
 }
 fn same(a: &Path, b: &Path) -> bool {
     matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
@@ -354,6 +370,16 @@ mod tests {
         let off = asked(r"C:\x\Dunes.exe", &arg("--uninstall"));
         assert_eq!(off, Some(Job::Remove));
     }
+    /// What Windows shows in the properties of the file.
+    #[test]
+    fn the_file_knows_its_version() {
+        let v = env!("CARGO_PKG_VERSION");
+        let rc = include_str!("../assets/dunes.rc");
+        assert_eq!(rc.matches(&format!("\"{v}\"")).count(), 2);
+        assert_eq!(rc.matches(&format!("{},0", v.replace('.', ","))).count(), 2);
+        let manifest = include_str!("../assets/dunes.manifest");
+        assert!(manifest.contains(&format!("version=\"{v}.0\"")));
+    }
     #[test]
     fn choices_reach_the_layout() {
         let mut l = Layout::default();
@@ -375,5 +401,32 @@ mod tests {
         keep(&mut again, &l);
         apply(&mut l, &again);
         assert!(l.dark && l.manual && l.button == 1 && l.tiles.len() == 3);
+    }
+    #[test]
+    fn a_style_reaches_every_widget() {
+        let mut l = Layout::default();
+        let w = Wish {
+            world: Some(Realm::Dusk),
+            ..Default::default()
+        };
+        apply(&mut l, &w);
+        assert!(l.tiles.len() == 3 && worn(&l) == Some(Realm::Dusk));
+        // An update without a choice leaves a mixed desktop alone.
+        l.tiles[1].spec.world = Realm::Print;
+        let mut again = Wish::default();
+        keep(&mut again, &l);
+        apply(&mut l, &again);
+        let all: Vec<_> = l.tiles.iter().map(|t| t.spec.world).collect();
+        assert_eq!(all, [Realm::Dusk, Realm::Print, Realm::Dusk]);
+        assert_eq!(worn(&l), None);
+        // New widgets join the style that is there, and a choice dresses all of them.
+        again.picks = vec![Kind::Moon];
+        l.tiles[1].spec.world = Realm::Dusk;
+        apply(&mut l, &again);
+        assert!(l.tiles.len() == 4 && worn(&l) == Some(Realm::Dusk));
+        again.picks.clear();
+        again.world = Some(Realm::Own);
+        apply(&mut l, &again);
+        assert_eq!(worn(&l), Some(Realm::Own));
     }
 }

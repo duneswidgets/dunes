@@ -325,6 +325,18 @@ fn segments(
         at += w;
     }
 }
+/// A small round window into a world, 18 wide.
+pub fn swatch(c: &Canvas, x: f32, y: f32, realm: Realm) {
+    let (a, b, dot) = match realm {
+        Realm::Own => (0xffff9a56, 0xfff0506a, 0xfffff0d0),
+        Realm::Dusk => (0xff2b3a6b, 0xffffb070, 0xffffe2a6),
+        Realm::Print => (0xfffff3da, 0xff1b7566, 0xffcf3f26),
+        Realm::Metro => (0xff142a32, 0xff030a0e, 0xff5df0d8),
+    };
+    let split = [(0., a), (0.62, a), (0.63, b), (1., b)];
+    c.blend(x, y, 18., 18., 9., 90., &split);
+    c.dot(x + 9., y + 8.5, 3.4, dot);
+}
 /// The four worlds, each with a small window into it.
 fn worlds(
     c: &mut Canvas,
@@ -345,22 +357,7 @@ fn worlds(
             (_, true) => 0xff14161e,
             _ => 0xffffffff,
         };
-        let (a, b, dot) = match realm {
-            Realm::Own => (0xffff9a56, 0xfff0506a, 0xfffff0d0),
-            Realm::Dusk => (0xff2b3a6b, 0xffffb070, 0xffffe2a6),
-            Realm::Print => (0xfffff3da, 0xff1b7566, 0xffcf3f26),
-            Realm::Metro => (0xff142a32, 0xff030a0e, 0xff5df0d8),
-        };
-        c.blend(
-            x + 5.,
-            y + 5.,
-            18.,
-            18.,
-            9.,
-            90.,
-            &[(0., a), (0.62, a), (0.63, b), (1., b)],
-        );
-        c.dot(x + 14., y + 13.5, 3.4, dot);
+        swatch(c, x + 5., y + 5., realm);
         c.label(Realm::NAMES[i], x + 28., y + 13.5, 58., 12.5, 1, ink);
         h.push(([x, y, 90., 30.], go(i)));
     }

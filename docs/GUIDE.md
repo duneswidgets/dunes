@@ -12,9 +12,11 @@ Dunes is free, open source and built by one person. If it makes your desktop a n
 
 ## Install
 
-Run `Dunes-Setup.exe`. It asks how everything should look (light or dark, squares or rectangles, your first widgets and your city), where Dunes should appear (Start menu, desktop icon, taskbar button, start with Windows) and whether you want to sign in to Outlook, Teams or Google. Everything can be skipped and changed later. The program is not signed yet, so Windows SmartScreen may ask before it opens.
+Run `Dunes-Setup.exe`. It asks how everything should look (one of [four styles](#styles), light or dark, squares or rectangles, your first widgets and your city), where Dunes should appear (Start menu, desktop icon, taskbar button, start with Windows) and whether you want to sign in to Outlook, Teams or Google. Everything can be skipped and changed later. The program is not signed yet, so Windows SmartScreen may ask before it opens.
 
-![The installer](setup.png)
+![The installer in its four styles](setup.png)
+
+The window wears the style you pick, and so do your widgets. If you update, your widgets keep the style they have until you pick one here.
 
 Dunes goes to `%LOCALAPPDATA%\Programs\Dunes` for your user only, without an administrator. Running a newer installer updates it and keeps your widgets. To remove it, open **Installed apps** in Windows Settings. The removal asks whether your widgets, notes and sign-ins should be deleted too.
 

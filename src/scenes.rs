@@ -90,6 +90,43 @@ pub fn paint(c: &mut Canvas, t: &Tile, now: &DateTime<Local>) -> bool {
     }
     true
 }
+/// A tall landscape with nothing written on it. It stands on the lower edge, under a long sky.
+pub fn poster(c: &Canvas, w: f32, h: f32, realm: Realm, mut sky: Sky, secs: f64) {
+    let z = 2.1;
+    sky.secs = secs;
+    sky.cloud = sky.cloud.max(0.2);
+    let step = match realm {
+        Realm::Print => 8.,
+        Realm::Metro => 12.5,
+        _ => 1000.,
+    };
+    let s = Set {
+        k: inks(realm, sky.h < -0.12, None),
+        w: w / z,
+        t: ((secs * step).floor() / step) as f32,
+        sky,
+    };
+    let above = h - 180. * z;
+    let top = zenith(&s);
+    let far = mix(top, s.k.deep, if realm == Realm::Print { 0. } else { 0.35 });
+    c.rect(0., 0., w, above + 2., 0., top);
+    c.blend(0., 0., w, above + 1., 0., 90., &[(0., far), (1., top)]);
+    if realm == Realm::Dusk {
+        sky::stars(c, w, above, 1. - s.sky.light(), secs);
+    }
+    let st = c.save(0., above, z);
+    vista(c, &s, 112.);
+    c.restore(st);
+}
+/// The color at the top of the sky.
+fn zenith(s: &Set) -> u32 {
+    let (l, g) = (s.sky.light(), s.sky.gold());
+    match s.k.realm {
+        Realm::Print => mix(s.k.ground[0], 0xfff7a65c, 0.55 * g),
+        Realm::Metro => 0xff071319,
+        _ => mix(mix(0xff0d1738, 0xff3b6f9f, l), 0xff2b3a6b, g * 0.6),
+    }
+}
 /// Paper turns dark when it gets dark outside, unless a theme was chosen.
 fn tone(t: &Tile, sky: &Sky) -> Inks {
     use crate::model::Theme;
@@ -283,7 +320,7 @@ fn heavens(c: &Canvas, s: &Set, hor: f32, at: Option<(f32, f32)>) -> (f32, f32) 
     let veil = 1. - 0.75 * smooth(0.5, 1., s.sky.cloud);
     match k.realm {
         Realm::Print => {
-            let top = mix(k.ground[0], 0xfff7a65c, 0.55 * g);
+            let top = zenith(s);
             let low = mix(k.ground[1], 0xfff58a4b, 0.6 * g);
             c.blend(
                 0.,
@@ -323,7 +360,7 @@ fn heavens(c: &Canvas, s: &Set, hor: f32, at: Option<(f32, f32)>) -> (f32, f32) 
                 180.,
                 0.,
                 90.,
-                &[(0., 0xff071319), (hor / 180., glow), (1., 0xff050d12)],
+                &[(0., zenith(s)), (hor / 180., glow), (1., 0xff050d12)],
             );
             let col = if s.sky.night { 0xffd8fff6 } else { k.warm };
             let r = 27.;
@@ -363,7 +400,7 @@ fn heavens(c: &Canvas, s: &Set, hor: f32, at: Option<(f32, f32)>) -> (f32, f32) 
             }
         }
         _ => {
-            let top = mix(mix(0xff0d1738, 0xff3b6f9f, l), 0xff2b3a6b, g * 0.6);
+            let top = zenith(s);
             let mid = mix(mix(0xff243a68, 0xffa3bdd0, l), 0xffb27a86, g * 0.8);
             let low = mix(mix(0xff46507e, 0xffffd9ae, l), 0xffffb070, g);
             c.blend(

@@ -1001,9 +1001,15 @@ impl Canvas {
         self.flush();
         let [ox, oy, s] = self.tf.borrow().last().unwrap().1;
         let (cx, cy) = (x + w / 2., y + h / 2.);
-        for py in 0..self.height {
+        // Nothing falls farther than the blur, so the rest of the surface is left alone.
+        let span = |o: f32, from: f32, long: f32, end: i32| {
+            let a = (o + (from - blur) * s).floor() as i32 - 1;
+            let b = (o + (from + long + blur) * s).ceil() as i32 + 1;
+            a.clamp(0, end)..b.clamp(0, end)
+        };
+        for py in span(oy, y, h, self.height) {
             let v = ((py as f32 + 0.5 - oy) / s - cy).abs() - (h / 2. - r);
-            for px in 0..self.width {
+            for px in span(ox, x, w, self.width) {
                 let u = ((px as f32 + 0.5 - ox) / s - cx).abs() - (w / 2. - r);
                 let d = u.max(v).min(0.) + (u.max(0.).powi(2) + v.max(0.).powi(2)).sqrt() - r;
                 let k = smooth(blur, -blur, d) * strength;
