@@ -5,6 +5,7 @@ use crate::{
     link::{self, Target},
     market::{self, Hit},
     model::*,
+    more,
     native::*,
     sketch::{self, Sketch, Stroke, INKS, PAPERS},
     social::avatar,
@@ -74,6 +75,7 @@ pub enum Job {
     Find(Find),
     Pad(Box<Pad>),
     Write(Box<Write>),
+    Line(more::Ask),
 }
 /// A message on its way to someone.
 pub struct Write {
@@ -166,6 +168,41 @@ pub fn paint_write(c: &mut Canvas, m: &Write, dark: bool) {
     if !m.note.is_empty() {
         c.label(&m.note, at, 251., SEND[0] - at - 8., 12., 1, 0xffd9483b);
     }
+}
+/// One line of text for a widget.
+const LINE: (f32, f32) = (336., 176.);
+const TYPE: [f32; 4] = [16., 76., 304., 42.];
+const DONE: [f32; 4] = [220., 129., 100., 34.];
+pub fn paint_line(c: &mut Canvas, a: &more::Ask, dark: bool) {
+    let [paper, chip, text, soft] = ink(dark);
+    let (w, h) = LINE;
+    c.rect(-2., -2., w + 4., h + 4., 0., paper);
+    more::badge(c, 16., 16., 40., a.icon, a.tint);
+    c.label(a.title, 67., 27., w - 112., 16., 1, text);
+    c.label(&a.line, 67., 47., w - 80., 11.5, 0, soft);
+    c.dot(w - 27., 26., 13., chip);
+    cross(c, w - 27., 26., 4., text);
+    let [x, y, fw, fh] = TYPE;
+    c.rect(x, y, fw, fh, 14., chip);
+    let [x, y, bw, bh] = DONE;
+    let light = mix(a.tint, 0xffffffff, 0.18);
+    c.blend(x, y, bw, bh, 17., 40., &[(0., light), (1., a.tint)]);
+    let label = if a.again { "Add" } else { "Save" };
+    c.center(
+        label,
+        x + bw / 2.,
+        y + bh / 2. - 0.5,
+        bw,
+        13.5,
+        1,
+        0xfffffffe,
+    );
+    let (line, col) = if a.note.is_empty() {
+        ("Enter works too", soft)
+    } else {
+        (a.note.as_str(), 0xffe0533f)
+    };
+    c.label(line, 18., y + bh / 2., x - 26., 11.5, 0, col);
 }
 pub struct Popup {
     pub hwnd: HWND,
@@ -516,6 +553,10 @@ impl App {
                 let [x, y, w, h] = WORDS;
                 Some((x + 14., y + 12., w - 28., h - 24., 15.))
             }
+            Job::Line(_) => {
+                let [x, y, w, _] = TYPE;
+                Some((x + 14., y + 10., w - 28., 22., 16.))
+            }
         };
         let letter = if let Job::Write(m) = &job {
             Some(self.drafts.get(m.to.key()).cloned().unwrap_or_default())
@@ -556,6 +597,8 @@ impl App {
                     | WS_VISIBLE
                     | if letter.is_some() {
                         ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN
+                    } else if matches!(&job, Job::Line(a) if a.hidden) {
+                        ES_AUTOHSCROLL | ES_PASSWORD
                     } else {
                         ES_AUTOHSCROLL
                     } as u32,
@@ -569,15 +612,23 @@ impl App {
                 null(),
             );
             SendMessageW(field, WM_SETFONT, font as _, 1);
-            let most = if letter.is_some() { 3000 } else { 60 };
+            let most = match &job {
+                Job::Write(_) => 3000,
+                Job::Line(_) => 160,
+                _ => 60,
+            };
             SendMessageW(field, EM_SETLIMITTEXT, most, 0);
             let end = letter.map_or(0, |l| wide(&l).len() - 1);
             SendMessageW(field, EM_SETSEL, end, end as isize);
-            let cue = if matches!(job, Job::Task) {
-                "New task"
-            } else {
-                "Search stocks, indexes, crypto"
+            let cue = match &job {
+                Job::Task => "New task",
+                Job::Line(a) => a.cue,
+                _ => "Search stocks, indexes, crypto",
             };
+            if let Job::Line(a) = &job {
+                SetWindowTextW(field, wide(&a.text).as_ptr());
+                SendMessageW(field, EM_SETSEL, 0, -1);
+            }
             SendMessageW(field, EM_SETCUEBANNER, 1, wide(cue).as_ptr() as isize);
         }
         // Known before it takes the focus, so the pane behind it stays open.
@@ -641,6 +692,44 @@ impl App {
             y: p.y + px(90., s) - px(PAD.1 / 2., self.scale),
         };
         self.raise(i, at, PAD, self.scale, Job::Pad(Box::new(pad)));
+    }
+    /// Ask for one line of text, over the card it is for.
+    pub(crate) unsafe fn ask_line(&mut self, i: usize, what: u8) {
+        let Some((p, s)) = self.spot(i) else { return };
+        let mid = px(self.layout.tiles[i].spec.wide() / 2., s);
+        let at = POINT {
+            x: p.x + mid - px(LINE.0 / 2., self.scale),
+            y: p.y + px(8., s),
+        };
+        let job = Job::Line(more::ask(&self.layout.tiles[i], what));
+        self.raise(i, at, LINE, self.scale, job);
+    }
+    unsafe fn take_line(&mut self) {
+        let Some(p) = &mut self.popup else { return };
+        let Job::Line(a) = &mut p.job else { return };
+        let i = p.tile;
+        let Some(t) = self.layout.tiles.get_mut(i) else {
+            return;
+        };
+        match more::answer(t, a.what, &value(p.field), &chrono::Local::now()) {
+            Ok(()) => {
+                t.transition = crate::clock_ms();
+                t.was = Snap::default();
+                let again = a.again;
+                a.note.clear();
+                SetWindowTextW(p.field, wide("").as_ptr());
+                self.show_change(i);
+                if again {
+                    self.draw_popup();
+                } else {
+                    self.close_popup(true);
+                }
+            }
+            Err(e) => {
+                a.note = e;
+                self.draw_popup();
+            }
+        }
     }
     /// A small window to answer someone, beside the card it came from.
     pub(crate) unsafe fn ask_words(&mut self, i: usize, to: Target) {
@@ -818,6 +907,7 @@ impl App {
             Job::Find(f) => paint_find(&mut c, f, t, p.dark),
             Job::Pad(pad) => paint_pad(&mut c, pad, p.dark),
             Job::Write(m) => paint_write(&mut c, m, p.dark),
+            Job::Line(a) => paint_line(&mut c, a, p.dark),
         }
         blit(p.hwnd, &c, 0, 0);
     }
@@ -983,6 +1073,7 @@ impl App {
                         self.ask_task(i);
                     }
                     Job::Find(_) => self.pick_symbol(false),
+                    Job::Line(_) => self.take_line(),
                     Job::Pad(_) => self.close_popup(true),
                     Job::Write(_) => {
                         if GetKeyState(VK_CONTROL as i32) >= 0 {
@@ -1031,6 +1122,16 @@ impl App {
                     } else if let Some((_, address)) = m.to.aside().filter(|_| on(ASIDE)) {
                         self.close_popup(false);
                         launch(&address);
+                    } else {
+                        SetFocus(p.field);
+                    }
+                }
+                Job::Line(_) => {
+                    let [a, b, w, h] = DONE;
+                    if (x - LINE.0 + 27.).hypot(y - 26.) < 20. {
+                        self.close_popup(true);
+                    } else if x >= a && y >= b && x < a + w && y < b + h {
+                        self.take_line();
                     } else {
                         SetFocus(p.field);
                     }

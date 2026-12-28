@@ -91,7 +91,12 @@ fn local(prompt: &str) -> Result<Spec, String> {
         return decode(prompt);
     }
     let lower = prompt.to_lowercase();
-    let kind = if wants_pup(prompt) {
+    let named = (ALL.into_iter())
+        .filter(|k| crate::more::mine(*k))
+        .find(|k| lower.contains(&k.name().to_lowercase()));
+    let kind = if let Some(k) = named {
+        k
+    } else if wants_pup(prompt) {
         CpuDog
     } else if lower.contains("cpu") {
         Cpu
@@ -291,7 +296,7 @@ fn ask(host: &str, path: &str, auth: &str, body: &str, most: usize) -> Result<Ve
         ))?;
         WinHttpSetTimeouts(req.0, 8000, 8000, 15000, 60000);
         let headers = if body.is_empty() {
-            wide("")
+            wide(auth)
         } else {
             wide(&format!("Content-Type: application/json\r\n{auth}\r\n"))
         };

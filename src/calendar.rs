@@ -205,6 +205,7 @@ pub fn paint(c: &mut Canvas, t: &Tile, now: &DateTime<Local>, dark: bool) {
         (0xffffffff, 0xfff6f7fa, k)
     };
     c.blend(0., 0., c.card, 180., 0., 90., &[(0., top), (1., low)]);
+    crate::more::glaze(c, 180., red, if dark { 0.16 } else { 0.11 });
     let v = view(t, now);
     let today = now.date_naive();
     let away = v.first != today.with_day(1).unwrap_or(today) || v.pick != today || v.face > 0;

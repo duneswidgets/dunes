@@ -829,6 +829,13 @@ pub fn paint(c: &mut Canvas, t: &Tile, time: &DateTime<Local>, dark: bool) {
         90.,
         &[(0., cols[0]), (1., cols[1])],
     );
+    let tint = t.spec.accent(match t.kind() {
+        Mail => 0xffe8503a,
+        Agenda => 0xff3f7cf4,
+        Chats => 0xff6264d8,
+        _ => 0xff25b866,
+    });
+    crate::more::glaze(c, high, tint, if dark { 0.2 } else { 0.15 });
     if high > 180. && !linked(t) {
         // The invitation is made for a small card and sits in the middle of a tall one.
         let st = c.save(0., 100., 1.);

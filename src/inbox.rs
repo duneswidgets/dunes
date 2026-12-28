@@ -299,6 +299,7 @@ pub fn paint(c: &mut Canvas, t: &Tile, now: &DateTime<Local>, dark: bool) {
     };
     c.blend(0., 0., c.card, 180., 0., 90., &[(0., top), (1., base)]);
     let color = t.spec.accent(0xff4f7df3);
+    crate::more::glaze(c, 180., color, if dark { 0.2 } else { 0.15 });
     let state = STATE.load(Relaxed);
     let notes = if t.count == 1 && state == 1 {
         NOTES.lock().map(|n| n.clone()).unwrap_or_default()

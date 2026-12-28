@@ -374,11 +374,14 @@ fn die(c: &mut Canvas, t: &Tile, face: u8, accent: u32, ms: i64) {
         24.,
         55.,
         &[
-            (0., mix(accent, 0xffffffff, 0.5)),
-            (0.5, accent),
-            (1., mix(accent, 0xff3a1030, 0.35)),
+            (0., mix(accent, 0xffffffff, 0.86)),
+            (0.55, mix(accent, 0xffffffff, 0.62)),
+            (1., mix(accent, 0xffffffff, 0.22)),
         ],
     );
+    // A second, softer face makes the edges look rounded.
+    let (light, low) = (mix(accent, 0xffffffff, 0.95), mix(accent, 0xffffffff, 0.68));
+    c.blend(47., 47., 86., 86., 26., 55., &[(0., light), (1., low)]);
     let n = if (0..188).contains(&ms) && t.spec.motion != crate::model::Motion::Still {
         1 + ((ms / 34) as u8 + face) % 6
     } else {
@@ -394,8 +397,9 @@ fn die(c: &mut Canvas, t: &Tile, face: u8, accent: u32, ms: i64) {
         (6, 117., 91.),
     ] {
         if (i == 1 && n % 2 == 1) || (i > 1 && n >= i) {
-            c.dot(x, y + 0.8, 8.4, 0x50ffffff);
-            c.dot(x, y, 8., 0xff242339);
+            c.dot(x, y + 1., 8.4, 0xc0ffffff);
+            c.dot(x, y, 8., 0xff1f1d33);
+            c.dot(x, y + 1.4, 6.2, mix(accent, 0xff2c2948, 0.72));
         }
     }
     c.restore(st2);
@@ -451,7 +455,7 @@ pub fn panel(c: &mut Canvas, t: &Tile) {
     c.label(title, LEFT, 27., w, 15., 1, WHITE);
     let text = match (k, won) {
         (_, true) => "Tap the arrow for a new round.",
-        (Pairs, _) => "Turn two cards. Equal colors stay open.",
+        (Pairs, _) => "Turn two cards. Equal pictures stay open.",
         _ => "A tap flips a light and its neighbors. Turn all of them off.",
     };
     for (i, l) in crate::widgets::wrap(c, text, w, 12.5, 0).iter().enumerate() {
@@ -607,34 +611,43 @@ pub fn paint(c: &mut Canvas, t: &Tile) {
             }
             Pairs => {
                 let up = (b.open | b.flipped) & (1 << i) != 0;
-                c.rect(
-                    x,
-                    y,
-                    30.,
-                    30.,
-                    7.,
-                    if up {
-                        [
-                            accent, 0xff75c7ff, 0xff97e3b5, 0xfff5d879, 0xffdea9fa, 0xffff91aa,
-                            0xff95e6ec, 0xffc1caff,
-                        ][id % 8]
-                    } else {
-                        0xff3b3f5b
-                    },
-                );
+                c.rect(x, y + 1.4, 30., 30., 8., 0x38000000);
                 if up {
-                    c.center(
-                        &((id % 8) + 1).to_string(),
-                        x + 15.,
-                        y + 14.,
-                        28.,
-                        17.,
-                        2,
-                        0xff242138,
-                    );
+                    let col = [
+                        accent, 0xff3aa8ff, 0xff35c98a, 0xfff0b429, 0xffb067f2, 0xfff2557f,
+                        0xff22bcc6, 0xff6f7cf5,
+                    ][id % 8];
+                    let icon = [
+                        "\u{E706}", "\u{E709}", "\u{E774}", "\u{E735}", "\u{E8D6}", "\u{EB52}",
+                        "\u{E722}", "\u{E708}",
+                    ][id % 8];
+                    let low = mix(col, 0xffffffff, 0.78);
+                    c.blend(x, y, 30., 30., 8., 90., &[(0., 0xffffffff), (1., low)]);
+                    c.icon(icon, x + 15., y + 15., 16., mix(col, 0xff20103a, 0.12));
                 } else {
-                    c.arc(x + 15., y + 15., 5., 0., 360., 1.3, accent);
-                    c.dot(x + 15., y + 15., 1.5, accent)
+                    // The back of a card is a small evening over the dunes.
+                    let sky = mix(accent, 0xff33305e, 0.5);
+                    let back = [(0., mix(accent, 0xff2a2c50, 0.8)), (1., sky)];
+                    c.blend(x, y, 30., 30., 8., 90., &back);
+                    c.dot(x + 20.5, y + 11., 3.4, mix(accent, 0xffffffff, 0.45));
+                    let hill: Vec<_> = (0..=10)
+                        .map(|j| {
+                            let u = j as f32 * 3.;
+                            (x + u, y + 20. + 2.6 * (u * 0.2 + 0.6).sin())
+                        })
+                        .chain([
+                            (x + 30., y + 22.),
+                            (x + 27.6, y + 27.6),
+                            (x + 22., y + 30.),
+                            (x + 8., y + 30.),
+                            (x + 2.4, y + 27.6),
+                            (x, y + 22.),
+                        ])
+                        .collect();
+                    c.poly(&hill, mix(accent, 0xff241c44, 0.68));
+                    let st = c.save(x, y, 1.);
+                    c.rim(30., 30., 8., 0x40ffffff, 0x12ffffff);
+                    c.restore(st);
                 }
             }
             _ => (),

@@ -11,7 +11,7 @@ The weather has weather. The fish get hungry. The planets are where they really 
 [![Website](https://img.shields.io/badge/Website-duneswidgets.github.io-3a2a63?style=for-the-badge)](https://duneswidgets.github.io)
 [![Buy me a coffee](https://img.shields.io/badge/Buy_me_a-coffee-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/haaardikkk)
 
-![Rust](https://img.shields.io/badge/Rust-no_webview-b5516a) ![One file](https://img.shields.io/badge/one_file-4.9_MB-b5516a) ![License](https://img.shields.io/badge/license-MIT-b5516a) ![Tracking](https://img.shields.io/badge/tracking-none-b5516a)
+![Rust](https://img.shields.io/badge/Rust-no_webview-b5516a) ![One file](https://img.shields.io/badge/one_file-5.0_MB-b5516a) ![License](https://img.shields.io/badge/license-MIT-b5516a) ![Tracking](https://img.shields.io/badge/tracking-none-b5516a)
 
 </div>
 
@@ -37,7 +37,7 @@ Flick through months, jump to any year, pick a day. Today always wears the red c
 <tr><td width="50%" valign="top">
 
 **Time and sky**<br>
-Clocks, flip clock, world clock, timer, stopwatch, calendar, year, countdown, weather, next hours, wind, sun path, moon, aurora, solar system
+Clocks, word clock, day dial, flip clock, world cities, focus rounds, big days, timer, stopwatch, calendar, year, countdown, weather, next hours, wind, sun path, moon, aurora, solar system
 
 **People and meetings**<br>
 Inbox, agenda, next meeting with a Join button, Teams chats, WhatsApp, messages from your phone
@@ -45,7 +45,10 @@ Inbox, agenda, next meeting with a Join button, Teams chats, WhatsApp, messages 
 </td><td width="50%" valign="top">
 
 **Every day**<br>
-To-dos, notes, sketchpad, photos, quote, news, stocks, music in four looks, water, battery, CPU, memory, network, storage
+To-dos, habits, spending, bills, an invoice maker with PDF, currency, coffee tracker, notes, sketchpad, photos, quote, news, stocks, music in four looks, water, PC rings, battery, CPU, memory, network, storage
+
+**Live from the web**<br>
+Flight tracker, planes overhead, space station, GitHub, project stars, YouTube, latest videos, LinkedIn
 
 **Play**<br>
 Aquarium, lava lamp, a dog that runs as fast as your CPU, picture slide, match pairs, light grid, dice, breathing, and your own widgets in a few lines of script

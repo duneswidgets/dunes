@@ -523,6 +523,54 @@ fn only_known_addresses_open() {
         assert!(!opens(bad), "{bad}");
     }
 }
+/// Write a PDF into "Dunes invoices" in the documents of this account. A file that is there
+/// already stays as it is.
+pub fn save_document(name: &str, data: &[u8]) -> Result<std::path::PathBuf, String> {
+    use windows_sys::Win32::UI::Shell::{FOLDERID_Documents, SHGetKnownFolderPath};
+    let folder = unsafe {
+        let mut p = null_mut();
+        let ok = SHGetKnownFolderPath(&FOLDERID_Documents, 0, null_mut(), &mut p) == 0;
+        let folder = (ok && !p.is_null()).then(|| {
+            let n = (0..1024).take_while(|i| *p.add(*i) != 0).count();
+            String::from_utf16_lossy(std::slice::from_raw_parts(p, n))
+        });
+        windows_sys::Win32::System::Com::CoTaskMemFree(p.cast());
+        folder.ok_or("Windows did not name your documents folder.")?
+    };
+    let folder = std::path::PathBuf::from(folder).join("Dunes invoices");
+    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    for n in 1..1000 {
+        let file = if n == 1 {
+            format!("{name}.pdf")
+        } else {
+            format!("{name} ({n}).pdf")
+        };
+        let path = folder.join(file);
+        match std::fs::File::create_new(&path) {
+            Ok(mut f) => {
+                std::io::Write::write_all(&mut f, data).map_err(|e| e.to_string())?;
+                return Ok(path);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    Err("Too many files with this name.".into())
+}
+/// Show a file that Dunes has just written in its folder.
+pub unsafe fn reveal(path: &std::path::Path) {
+    let Some(folder) = path.parent().filter(|f| f.is_dir()) else {
+        return;
+    };
+    ShellExecuteW(
+        null_mut(),
+        wide("open").as_ptr(),
+        wide(&folder.to_string_lossy()).as_ptr(),
+        null(),
+        null(),
+        SW_SHOWNORMAL,
+    );
+}
 pub unsafe fn choose_photo(h: HWND) -> Option<String> {
     choose_file(h, "Pictures\0*.jpg;*.jpeg;*.png;*.bmp\0\0")
 }

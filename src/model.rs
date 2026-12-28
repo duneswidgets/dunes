@@ -55,12 +55,34 @@ pub enum Kind {
     Meeting,
     Chats,
     Whatsapp,
+    Words,
+    Cities,
+    Dayring,
+    Rings,
+    Coffee,
+    Spend,
+    Invoice,
+    Bills,
+    Habits,
+    Focus,
+    Bigdays,
+    Exchange,
+    Flight,
+    Radar,
+    Station,
+    Github,
+    Repo,
+    Youtube,
+    Videos,
+    Linkedin,
 }
-pub const ALL: [Kind; 48] = [
-    Weather, Clock, Battery, Moon, Music, News, Agenda, Meeting, Flip, Aquarium, Forecast, Sun,
-    Wind, Calendar, Aurora, Orbit, World, Digital, Timer, Reminders, Stocks, Photos, Lava, CpuDog,
-    Breathe, Water, Cpu, Memory, Network, Disk, Uptime, Year, Progress, Countdown, Stopwatch, Note,
-    Sketch, Mail, Whatsapp, Chats, Messages, Quote, Counter, Picture, Pairs, Lights, Dice, Custom,
+pub const ALL: [Kind; 68] = [
+    Weather, Clock, Coffee, Flight, Moon, Battery, Music, Spend, Github, News, Agenda, Meeting,
+    Flip, Aquarium, Dayring, Youtube, Words, Habits, Radar, Forecast, Sun, Invoice, Focus, Station,
+    Calendar, Cities, Bigdays, Rings, Videos, Bills, Aurora, Orbit, Wind, World, Digital, Timer,
+    Reminders, Stocks, Exchange, Photos, Linkedin, Repo, Lava, CpuDog, Breathe, Water, Cpu, Memory,
+    Network, Disk, Uptime, Year, Progress, Countdown, Stopwatch, Note, Sketch, Mail, Whatsapp,
+    Chats, Messages, Quote, Counter, Picture, Pairs, Lights, Dice, Custom,
 ];
 impl Kind {
     pub fn name(self) -> &'static str {
@@ -114,6 +136,26 @@ impl Kind {
             Meeting => "Next meeting",
             Chats => "Teams chats",
             Whatsapp => "WhatsApp",
+            Words => "Word clock",
+            Cities => "World cities",
+            Dayring => "Day dial",
+            Rings => "PC rings",
+            Coffee => "Coffee tracker",
+            Spend => "Spending",
+            Invoice => "Invoice maker",
+            Bills => "Bills",
+            Habits => "Habits",
+            Focus => "Focus rounds",
+            Bigdays => "Big days",
+            Exchange => "Currency",
+            Flight => "Flight tracker",
+            Radar => "Planes overhead",
+            Station => "Space station",
+            Github => "GitHub",
+            Repo => "Project stars",
+            Youtube => "YouTube",
+            Videos => "Latest videos",
+            Linkedin => "LinkedIn",
         }
     }
     /// Scenery that moves by itself. Balanced and fluid frame rates are offered.
@@ -137,13 +179,26 @@ impl Kind {
                 | Music
                 | Uptime
                 | Stocks
+                | Coffee
+                | Flight
+                | Radar
+                | Station
         )
     }
     /// Scenery with enough movement that a slow frame rate would show.
     fn lively(self) -> bool {
         !matches!(
             self,
-            Sun | Moon | Orbit | Battery | Digital | World | Photos | Uptime
+            Sun | Moon
+                | Orbit
+                | Battery
+                | Digital
+                | World
+                | Photos
+                | Uptime
+                | Coffee
+                | Flight
+                | Station
         )
     }
     /// Widgets that read the forecast of a city.
@@ -153,14 +208,17 @@ impl Kind {
     pub fn group(self) -> usize {
         match self {
             Clock | Digital | World | Timer | Progress | Stopwatch | Countdown | Flip | Orbit
-            | Year => 1,
+            | Year | Words | Cities | Dayring | Focus | Bigdays => 1,
             Weather | Wind | Sun | Moon | Forecast => 2,
-            Reminders | Note | Calendar | Counter | Custom | Stocks | News => 3,
-            Photos | Sketch | Quote | Breathe | Water | Music | Aurora | Aquarium | Lava => 4,
-            Battery | Memory | Cpu | CpuDog | Disk | Uptime | Network => 5,
+            Reminders | Note | Calendar | Counter | Custom | Stocks | News | Spend | Invoice
+            | Bills | Habits | Exchange => 3,
+            Photos | Sketch | Quote | Breathe | Water | Music | Aurora | Aquarium | Lava
+            | Coffee => 4,
+            Battery | Memory | Cpu | CpuDog | Disk | Uptime | Network | Rings => 5,
             Picture | Pairs | Lights | Dice => 6,
             Community => 7,
             Mail | Agenda | Meeting | Chats | Whatsapp | Messages => 8,
+            Flight | Radar | Station | Github | Repo | Youtube | Videos | Linkedin => 9,
         }
     }
     /// How many columns the card covers as it comes. `Spec::span` knows the chosen shape.
@@ -179,6 +237,13 @@ impl Kind {
                 | Agenda
                 | Chats
                 | Whatsapp
+                | Cities
+                | Spend
+                | Invoice
+                | Flight
+                | Github
+                | Station
+                | Videos
         ) {
             2
         } else {
@@ -338,6 +403,13 @@ impl Spec {
             Disk => ("Storage", "C"),
             Breathe => ("Breathe", "5"),
             Aquarium => ("Reef", ""),
+            Cities => ("World cities", "New York, London, Delhi, Tokyo"),
+            Coffee => ("Caffeine", "400"),
+            Spend => ("Spending", "2000"),
+            Invoice => ("Invoice", ""),
+            Habits => ("Habits", "Move, Read, Water"),
+            Focus => ("Focus", "5"),
+            Exchange => ("Currency", "USD EUR"),
             _ => (kind.name(), ""),
         };
         Self {
@@ -377,7 +449,12 @@ impl Spec {
     pub fn validate(mut self) -> Result<Self, String> {
         if self.title.trim().is_empty()
             || self.title.chars().count() > 36
-            || self.text.chars().count() > if self.kind == Reminders { 700 } else { 200 }
+            || self.text.chars().count()
+                > if matches!(self.kind, Reminders | Bills | Bigdays) {
+                    700
+                } else {
+                    200
+                }
             || self
                 .title
                 .chars()
@@ -393,7 +470,7 @@ impl Spec {
         {
             return Err("Use a color like #EF6648.".into());
         }
-        if self.kind == Timer && !(1..=599).contains(&self.minutes) {
+        if matches!(self.kind, Timer | Focus) && !(1..=599).contains(&self.minutes) {
             return Err("Choose 1–599 minutes.".into());
         }
         if self.kind == World && !matches!(self.text.parse::<i32>(), Ok(-720..=840)) {
@@ -426,6 +503,9 @@ impl Spec {
         if self.kind == Stocks {
             self.text = crate::market::normalize(&self.text)?;
         }
+        if crate::more::mine(self.kind) {
+            self.text = crate::more::check(self.kind, &self.text)?;
+        }
         if self.kind == Reminders {
             self.text = self
                 .text
@@ -457,6 +537,14 @@ impl std::fmt::Debug for Snap {
     }
 }
 
+/// One thing a widget remembers: when, how much and what.
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
+pub struct Entry {
+    pub at: i64,
+    pub n: f64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub s: String,
+}
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Tile {
     pub spec: Spec,
@@ -517,6 +605,9 @@ pub struct Tile {
     pub lit: bool,
     #[serde(skip)]
     pub reel: Reel,
+    /// Cups, expenses, habits and other records of the newer widgets.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub log: Vec<Entry>,
 }
 impl Tile {
     pub fn new(spec: Spec, panel: bool) -> Self {
@@ -554,6 +645,7 @@ impl Tile {
             roll: 0.,
             lit: false,
             reel: Reel::default(),
+            log: vec![],
         }
     }
     pub fn kind(&self) -> Kind {
@@ -615,6 +707,11 @@ impl Tile {
             Meeting => crate::link::stamp() * 172800 + now.timestamp() % 86400,
             Music => crate::media::stamp(),
             News => crate::news::stamp() * 2880 + now.timestamp() / 60 % 1440,
+            Focus if self.anchor.is_some() => now.timestamp(),
+            Rings => now.timestamp() / 2,
+            k if crate::online::mine(k) => {
+                crate::link::stamp() * 2880 + now.timestamp() / 60 % 1440
+            }
             _ => now.timestamp() / 60 + now.offset().local_minus_utc() as i64,
         }
     }
@@ -672,8 +769,9 @@ impl Tile {
             Timer | Stopwatch => u32::MAX,
             Cpu | CpuDog | Network => 1000,
             Uptime => 10000,
-            Memory => 2000,
+            Memory | Rings => 2000,
             Messages => 2000,
+            Focus if self.anchor.is_some() => 1000,
             // The last minute counts down in seconds.
             Meeting if crate::link::close(now.timestamp()) => 1000,
             Picture | Pairs | Lights | Dice | Counter | Reminders | Sketch => u32::MAX,
@@ -759,6 +857,9 @@ impl Layout {
                 t.anchor = t.anchor.filter(|a| (0..far).contains(a));
                 t.paused = t.paused.clamp(-far, far);
                 t.count = t.count.clamp(-far, far);
+                t.log.retain(|e| e.at.abs() < far && e.n.abs() < 1e15);
+                let over = t.log.len().saturating_sub(crate::more::MOST);
+                t.log.drain(..over);
                 t.pos = t.pos.filter(|p| p.0.abs() < 1 << 20 && p.1.abs() < 1 << 20);
                 Some(t)
             });

@@ -1,4 +1,6 @@
 //! Editor controls delegate actions through the same hit-test list as the gallery.
+// Both the gallery and the widgets have a coffee. Here it is the widget.
+use crate::model::Kind::Coffee;
 use crate::{
     draw::*,
     gallery::{Action::*, *},
@@ -39,6 +41,7 @@ pub fn styles(s: &Spec) -> &'static [&'static str] {
         Cpu | Uptime | Disk | Counter | Breathe | Water | Countdown | Lights | Dice | Pairs => {
             &["Original", "Amber", "Lilac"]
         }
+        Words => &["Night", "Paper", "Ember", "Lagoon"],
         _ => &[],
     }
 }
@@ -60,6 +63,21 @@ pub fn field_label(s: &Spec) -> Option<&'static str> {
         Stocks => Some("Watchlist   ·   Separate stocks and indexes with commas"),
         Whatsapp => Some("Favorites   ·   For example Asha +91 98765 43210, Ben +44 …"),
         Custom => Some("Rhai script   ·   Runs inside Dunes"),
+        Cities => Some("One to four large cities, separated by commas"),
+        Coffee => Some("Daily limit in mg   ·   400 is the usual advice for adults"),
+        Spend => Some("Budget of a month   ·   For example $ 2000"),
+        Invoice => Some("Your name | currency | tax   ·   For example Studio North | $ | 10"),
+        Bills => Some("Name, amount and day of the month   ·   Music 9.99 14, Rent 900 1"),
+        Habits => Some("One to four habits, separated by commas"),
+        Focus => Some("Minutes of work / break   ·   Every fourth break is three times as long"),
+        Bigdays => Some("Name and date   ·   Anna 12 May, Trip 2027-03-04"),
+        Exchange => Some("Two currencies   ·   For example USD EUR"),
+        Flight => Some("Flight number   ·   For example LH400"),
+        Radar => Some("City   ·   Planes within 75 km"),
+        Github => Some("GitHub user name   ·   Public activity only"),
+        Repo => Some("GitHub project   ·   owner/name or its link"),
+        Youtube | Videos => Some("Channel   ·   @name or its link"),
+        Linkedin => Some("Link of your LinkedIn profile or page"),
         _ => None,
     }
 }
@@ -175,8 +193,10 @@ pub fn appearance(c: &mut Canvas, h: &mut Hits, s: &Spec, panel: bool) {
         let games = ["Slide 3 × 3", "Slide 4 × 4", "Swap pieces"];
         chips(c, h, 587., 8, &games, s.mode as usize);
     }
-    if matches!(s.kind, Sun | Flip | Forecast | Orbit | Meeting)
-        || s.span() == 2 && matches!(s.kind, Aurora | Photos | Aquarium | Lava | Wind | Moon)
+    if matches!(
+        s.kind,
+        Sun | Flip | Forecast | Orbit | Meeting | Cities | Dayring | Coffee
+    ) || s.span() == 2 && matches!(s.kind, Aurora | Photos | Aquarium | Lava | Wind | Moon)
     {
         let y = if styles(s).is_empty() { 430. } else { 503. };
         label(c, y + 72., "Time format");

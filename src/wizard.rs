@@ -509,7 +509,7 @@ impl Wizard {
             (
                 "\u{E8A9}",
                 0xff5b7cfa,
-                "48 widgets, two shapes each",
+                "68 widgets, two shapes each",
                 "Small squares, or rectangles that tell you more",
             ),
             (

@@ -13,7 +13,7 @@ pub const HERO: f32 = 184.;
 pub const BANNER: usize = usize::MAX;
 /// The editor is laid out on its own sheet, moved beside the sidebar.
 pub const SHEET: (f32, f32) = (200., -12.);
-const GROUPS: [(&str, &str); 9] = [
+const GROUPS: [(&str, &str); 10] = [
     ("All widgets", "\u{E71D}"),
     ("Time", "\u{E823}"),
     ("Sky and weather", "\u{E706}"),
@@ -23,9 +23,10 @@ const GROUPS: [(&str, &str); 9] = [
     ("Games", "\u{E7FC}"),
     ("Installed", "\u{E896}"),
     ("People and meetings", "\u{E716}"),
+    ("Web and travel", "\u{E774}"),
 ];
 /// The order in the sidebar.
-const ORDER: [usize; 9] = [0, 8, 1, 2, 3, 4, 5, 6, 7];
+const ORDER: [usize; 10] = [0, 9, 8, 1, 3, 2, 4, 5, 6, 7];
 const TABS: [(&str, &str); 5] = [
     ("Gallery", "\u{E8A9}"),
     ("On the desktop", "\u{E7F4}"),
@@ -403,30 +404,30 @@ pub fn chrome(c: &mut Canvas, p: &Page, l: &Layout, hover: Option<Action>) -> Hi
     c.label("Discover", 32., 274., 120., 12., 1, k.faint);
     for (n, i) in ORDER.into_iter().enumerate() {
         let (label, icon) = GROUPS[i];
-        let y = 286. + n as f32 * 33.5;
+        let y = 285. + n as f32 * 31.;
         let a = Group(i);
         let on = p.tab == 0 && p.group == i && p.editor.is_none();
         if on || hover == Some(a) {
-            c.rect(22., y, 180., 32., 11., k.soft);
+            c.rect(22., y, 180., 30., 11., k.soft);
         }
         let col = if on { k.ink } else { k.sub };
         c.icon(
             icon,
             43.,
-            y + 16.,
+            y + 15.,
             14.,
             if on { 0xfff2645c } else { k.faint },
         );
         c.label(
             label,
             62.,
-            y + 15.5,
+            y + 14.5,
             130.,
             13.5,
             if on { 1 } else { 0 },
             col,
         );
-        hits.push(([22., y, 180., 33.], a));
+        hits.push(([22., y, 180., 30.5], a));
     }
     let on = !l.manual;
     c.label("Start with Windows", 32., 619., 126., 12.5, 0, k.faint);

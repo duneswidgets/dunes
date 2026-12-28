@@ -56,6 +56,7 @@ fn tile(k: Kind, now: &DateTime<Local>) -> Tile {
         Kind::Water => t.anchor = Some(now.date_naive().to_epoch_days() as i64),
         Kind::Timer => t.anchor = Some(now.timestamp() + 830),
         Kind::Stopwatch => t.anchor = Some(now.timestamp() - 95),
+        k if crate::more::mine(k) => crate::more::sample(&mut t, now),
         _ => (),
     }
     t
@@ -465,6 +466,99 @@ fn repeated_frames_look_the_same() {
     widgets::relax();
     unsafe { windows_sys::Win32::Graphics::GdiPlus::GdiplusShutdown(token) }
 }
+/// The newer widgets in both shapes, before and after they are set up.
+/// `cargo test --release fresh`
+#[test]
+fn fresh() {
+    let token = startup();
+    std::fs::create_dir_all("target/shots").unwrap();
+    let mut v = vitals::Vitals::default();
+    (v.cpu, v.ram, v.battery) = (46., 61., Some(82.));
+    vitals::set(v);
+    for (name, night) in [("light", false), ("dark", true)] {
+        NIGHT.set(night);
+        let now = if night { at(21, 40) } else { at(16, 52) };
+        let mine: Vec<_> = ALL.into_iter().filter(|k| crate::more::mine(*k)).collect();
+        for (i, part) in mine.chunks(10).enumerate() {
+            let mut all = vec![];
+            for form in [Form::Square, Form::Rectangle] {
+                for k in part {
+                    let mut t = tile(*k, &now);
+                    t.spec = t.spec.shaped(form);
+                    all.push((t, now));
+                }
+            }
+            sheet(&format!("new-{name}-{i}"), 6, 1.6, &all);
+        }
+        let mut all = vec![];
+        for form in [Form::Square, Form::Rectangle] {
+            for k in &mine {
+                let t = Tile::new(Spec::template(*k).shaped(form), false);
+                all.push((t, now));
+            }
+        }
+        sheet(&format!("blank-{name}"), 10, 1., &all);
+        for (i, k) in [Kind::Spend, Kind::Flight].into_iter().enumerate() {
+            let mut a = crate::more::ask(&tile(k, &now), 0);
+            if i == 1 {
+                a.note = "Write a flight number like LH400.".into();
+            }
+            let mut c = Canvas::new(672, 352, 2.);
+            crate::popup::paint_line(&mut c, &a, night);
+            c.png(&format!("target/shots/ask-{name}-{i}.png"));
+        }
+    }
+    NIGHT.set(false);
+    widgets::relax();
+    unsafe { windows_sys::Win32::Graphics::GdiPlus::GdiplusShutdown(token) }
+}
+/// A made-up PC at work, so no picture tells about a real one.
+fn busy() -> vitals::Vitals {
+    let mut v = vitals::Vitals::default();
+    (v.cpu, v.ram, v.battery) = (46., 61., Some(82.));
+    (v.ram_used, v.ram_total, v.down, v.up) = (9.8, 16., 3.4e6, 4.2e5);
+    let wave =
+        |i: usize, a: f32, b: f32| 0.5 + 0.3 * (i as f32 * a).sin() + 0.2 * (i as f32 * b).cos();
+    v.cpu_log = (0..vitals::SPAN)
+        .map(|i| 90. * wave(i, 0.31, 0.83))
+        .collect();
+    v.ram_log = (0..vitals::SPAN)
+        .map(|i| 55. + 9. * wave(i, 0.11, 0.3))
+        .collect();
+    v.down_log = (0..vitals::SPAN)
+        .map(|i| 4e6 * wave(i, 0.2, 0.55))
+        .collect();
+    v.up_log = (0..vitals::SPAN)
+        .map(|i| 2e6 * wave(i, 0.35, 0.7))
+        .collect();
+    v
+}
+/// The first 48 widgets in both shapes.
+#[test]
+fn classics() {
+    let token = startup();
+    std::fs::create_dir_all("target/shots").unwrap();
+    vitals::set(busy());
+    for (name, night) in [("light", false), ("dark", true)] {
+        NIGHT.set(night);
+        let now = if night { at(21, 40) } else { at(16, 52) };
+        let old: Vec<_> = ALL.into_iter().filter(|k| !crate::more::mine(*k)).collect();
+        for (i, part) in old.chunks(12).enumerate() {
+            let mut all = vec![];
+            for form in [Form::Square, Form::Rectangle] {
+                for k in part {
+                    let mut t = tile(*k, &now);
+                    t.spec = t.spec.shaped(form);
+                    all.push((t, now));
+                }
+            }
+            sheet(&format!("old-{name}-{i}"), 6, 1.6, &all);
+        }
+    }
+    NIGHT.set(false);
+    widgets::relax();
+    unsafe { windows_sys::Win32::Graphics::GdiPlus::GdiplusShutdown(token) }
+}
 /// Cost of one frame of each moving card. `cargo test --release pace -- --ignored --nocapture`
 #[test]
 #[ignore = "prints timings"]
@@ -489,7 +583,8 @@ fn pace() {
     unsafe { windows_sys::Win32::Graphics::GdiPlus::GdiplusShutdown(token) }
 }
 /// Handles and private memory must level off, however long a widget runs.
-/// `cargo test --release soak -- --ignored --nocapture`
+/// `cargo test --release soak -- --ignored --nocapture`, or a part of it in each of several
+/// processes with `DUNES_PART=0/6` to `DUNES_PART=5/6`.
 #[test]
 #[ignore = "takes a minute"]
 fn soak() {
@@ -513,7 +608,10 @@ fn soak() {
         };
         [(*k, Form::Auto), (*k, other)]
     });
-    for (k, form) in both {
+    let part = std::env::var("DUNES_PART").unwrap_or("0/1".into());
+    let (one, all) = part.split_once('/').unwrap();
+    let (one, all): (usize, usize) = (one.parse().unwrap(), all.parse().unwrap());
+    for (k, form) in both.skip(one).step_by(all) {
         let mut t = tile(k, &now);
         t.spec = t.spec.clone().shaped(form);
         let mut go = |from: i64, n: i64| {
@@ -611,18 +709,19 @@ fn site() {
         c.png(&format!("{dir}/day-{i:02}.png"));
     }
     let now = at(10, 9);
+    vitals::set(busy());
     let save = |name: &str, t: &Tile, now: &DateTime<Local>| {
         widgets::card(t, 1., now);
-        widgets::card(t, 2.5, now).png(&format!("{dir}/{name}.png"));
+        widgets::card(t, 4., now).png(&format!("{dir}/{name}.png"));
     };
     for k in ALL {
         let mut t = tile(k, &now);
-        // The pictures of the drives would tell about this PC.
-        if matches!(k, Kind::Custom | Kind::Disk) {
-            continue;
-        }
         save(&format!("{k:?}").to_lowercase(), &t, &now);
-        const GROWING: [Kind; 8] = [
+        const GROWING: [Kind; 12] = [
+            Kind::Agenda,
+            Kind::Mail,
+            Kind::Chats,
+            Kind::Aurora,
             Kind::Calendar,
             Kind::Orbit,
             Kind::Weather,
@@ -640,7 +739,7 @@ fn site() {
             }
         }
         if t.file == "sample" && k != Kind::Sketch {
-            let off = Tile::new(Spec::template(k), false);
+            let off = Tile::new(Spec::template(k).shaped(Form::Rectangle), false);
             save(&format!("{k:?}-off").to_lowercase(), &off, &now);
         }
         if k == Kind::Orbit {
@@ -1088,6 +1187,75 @@ fn shapes() {
     unsafe { windows_sys::Win32::Graphics::GdiPlus::GdiplusShutdown(token) }
 }
 /// Clicks all over every widget, in both shapes, and paints what comes of them.
+/// Every small window takes any words, and what comes of them can be painted and kept.
+#[test]
+fn any_words_are_fine() {
+    let token = startup();
+    let now = Local::now();
+    let words = [
+        "",
+        "x",
+        "Lunch 13.50",
+        "Rent 900 1",
+        "-5",
+        "1e308",
+        "99999999999999999999999",
+        "NaN 1",
+        "Anna 12 May",
+        "Trip 2027-02-30",
+        "Trip 9999-12-31",
+        "0",
+        "31 31 31",
+        "€ 12,5",
+        "ünïcödé 😀😀 7",
+        "a/b",
+        "LH400",
+        "@name",
+        "https://github.com/a/b/c?d",
+        "USD EUR",
+        "((((",
+        "% % %",
+        "Studio | $ | 10",
+    ];
+    for k in ALL.into_iter().filter(|k| crate::more::mine(*k)) {
+        for full in [false, true] {
+            let mut t = if full {
+                tile(k, &now)
+            } else {
+                Tile::new(Spec::template(k), false)
+            };
+            for what in 0..4 {
+                // The key of YouTube would be written for this account.
+                let a = crate::more::ask(&t, what);
+                if a.hidden {
+                    continue;
+                }
+                for w in words {
+                    for w in [w.to_string(), w.repeat(40)] {
+                        let _ = crate::more::answer(&mut t, what, &w, &now);
+                        widgets::card(&t, 1., &now);
+                        let spec = t.spec.clone().validate();
+                        assert!(spec.is_ok(), "{} after {w:?}: {spec:?}", k.name());
+                    }
+                }
+            }
+            for x in (0..380).step_by(19) {
+                for y in (0..180).step_by(12) {
+                    crate::more::press(&t, x as f32, y as f32, &now);
+                }
+            }
+            if k == Kind::Invoice {
+                // Letters that the paper has no font for are refused, never dropped.
+                let made = crate::ledger::pdf(&t, &now);
+                assert!(made.is_err() || made.is_ok_and(|p| p.starts_with(b"%PDF")));
+            }
+            let kept = serde_json::to_string(&t).unwrap();
+            assert_eq!(serde_json::from_str::<Tile>(&kept).unwrap().log, t.log);
+        }
+    }
+    widgets::relax();
+    unsafe { windows_sys::Win32::Graphics::GdiPlus::GdiplusShutdown(token) }
+}
 #[test]
 fn clicks_anywhere_are_fine() {
     let token = startup();

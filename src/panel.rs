@@ -134,6 +134,10 @@ fn gb(v: u64) -> String {
 }
 /// Letter, size and free space of the drives in this PC.
 fn drives() -> Vec<(char, u64, u64)> {
+    if cfg!(test) {
+        // Pictures of the tests never tell about a real PC.
+        return vec![('C', 512 << 30, 171 << 30), ('D', 1024 << 30, 640 << 30)];
+    }
     const FIXED: u32 = 3;
     let mask = unsafe { GetLogicalDrives() };
     ('A'..='Z')
@@ -150,6 +154,13 @@ fn drives() -> Vec<(char, u64, u64)> {
             (ok && total > 0).then_some((l, total, free))
         })
         .collect()
+}
+/// Free and total bytes of the drive Windows is on.
+pub fn storage() -> (u64, u64) {
+    drives()
+        .into_iter()
+        .find(|d| d.0 == 'C')
+        .map_or((0, 0), |d| (d.2, d.1))
 }
 const PRESETS: [u32; 4] = [5, 15, 25, 45];
 
@@ -569,6 +580,14 @@ pub fn paint(c: &mut Canvas, t: &Tile, now: &DateTime<Local>, dark: bool) {
                 }
             }
             let part = (v as f32 / goal as f32).min(1.) * 100.;
+            if n <= 8 {
+                let light = mix(col, 0xffffffff, 0.4);
+                c.rect(LEFT, 122., WIDE, 9., 4.5, 0x24ffffff);
+                if v > 0 {
+                    let w = (WIDE * part / 100.).max(9.);
+                    c.blend(LEFT, 122., w, 9., 4.5, 0., &[(0., col), (1., light)]);
+                }
+            }
             c.label(
                 &format!("{part:.0}% of today"),
                 LEFT,
@@ -581,14 +600,7 @@ pub fn paint(c: &mut Canvas, t: &Tile, now: &DateTime<Local>, dark: bool) {
         }
         Counter => {
             let step = s.text.parse::<i64>().unwrap_or(1).max(1);
-            let mut mark = 10;
-            while mark <= t.count && mark < 1_000_000 {
-                mark *= if mark.to_string().starts_with('5') {
-                    2
-                } else {
-                    5
-                };
-            }
+            let mark = crate::extras::marks(t.count).1;
             head(c, NIGHTLY, "Counting", &format!("In steps of {step}"));
             let all = [
                 ("Next mark", mark.to_string()),

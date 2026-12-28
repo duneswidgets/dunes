@@ -1,6 +1,6 @@
 //! The to-do card. A finished task is ticked, struck through, then leaves.
 use crate::{draw::*, model::*};
-use chrono::{DateTime, Local};
+use chrono::{DateTime, Local, Timelike};
 
 pub const MOST: usize = 12;
 /// Tasks in one column. A rectangle has two.
@@ -128,6 +128,7 @@ pub fn paint(c: &mut Canvas, t: &Tile, now: &DateTime<Local>, dark: bool) {
         (0xffffffff, 0xfff7f6fc, 0xff1c2029, 0xff9aa1ad, 0x12000020)
     };
     c.blend(0., 0., c.card, 180., 0., 90., &[(0., top), (1., base)]);
+    crate::more::glaze(c, 180., color, if dark { 0.2 } else { 0.15 });
     let list = list(t);
     let left = (0..list.len()).filter(|i| t.checks & (1 << i) == 0).count();
     let room = c.card - 88.;
@@ -157,6 +158,40 @@ pub fn paint(c: &mut Canvas, t: &Tile, now: &DateTime<Local>, dark: bool) {
     let mut st = c.save(0., 0., 1.);
     if shown.max(1) > DOWN {
         c.line(188., TOP + 8., 188., 162., 0.8, rule);
+    } else if rows > DOWN {
+        // The free half of a rectangle holds the date and what is left of it.
+        let (x, w) = (200., 164.);
+        let light = mix(color, 0xffffffff, 0.24);
+        let deep = mix(color, 0xff1b1040, 0.3);
+        c.shadow(x, 52., w, 112., 20., 12., 0.16);
+        c.blend(x, 52., w, 112., 20., 60., &[(0., light), (1., deep)]);
+        let part = now.num_seconds_from_midnight() as f32 / 86400.;
+        c.arc(x + 124., 92., 21., 0., 360., 5., 0x34ffffff);
+        c.arc(x + 124., 92., 21., -90., 360. * part, 5., 0xffffffff);
+        c.label(
+            &now.format("%A").to_string(),
+            x + 16.,
+            71.,
+            90.,
+            12.5,
+            1,
+            0xe0ffffff,
+        );
+        c.label(
+            &now.format("%-d").to_string(),
+            x + 14.,
+            102.,
+            80.,
+            42.,
+            1,
+            0xffffffff,
+        );
+        let hours = 24 - now.hour();
+        let text = match left {
+            0 => "Nothing left to do".into(),
+            n => format!("{n} to do in {hours} h"),
+        };
+        c.label(&text, x + 16., 145., w - 30., 12.5, 1, 0xffffffff);
     }
     for (i, line) in list.iter().enumerate().skip(first).take(shown) {
         if i == first + DOWN {

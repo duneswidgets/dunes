@@ -1,6 +1,6 @@
 [package]
 name = "dunes"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2021"
 license = "MIT"
 description = "Lightweight desktop widgets for Windows"
@@ -33,6 +33,9 @@ codegen-units = 1
 opt-level = 3
 strip = true
 panic = "abort"
+# Tests paint every widget many times, which is slow without any optimization.
+[profile.test]
+opt-level = 1
 [build-dependencies]
 embed-resource = "3"
 

@@ -37,7 +37,7 @@ pub struct Hour {
     pub code: u64,
     pub rain: f64,
 }
-fn encode(s: &str) -> String {
+pub fn encode(s: &str) -> String {
     s.as_bytes()
         .iter()
         .map(|b| {

@@ -439,7 +439,7 @@ fn film_stills() {
         c.cast("Your desktop,", 50., 210., 980., 84., 1, WHITE, 0);
         c.cast("alive.", 50., 306., 980., 84., 1, WHITE, 0);
         c.cast(
-            "48 free widgets for Windows 11",
+            "68 free widgets for Windows 11",
             54.,
             396.,
             980.,

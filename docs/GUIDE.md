@@ -2,7 +2,7 @@
 
 [Back to the front page](../README.md)
 
-A small, ad-free Windows 11 widget app. Version 0.7 uses Rust, Win32 layered windows and GDI+. It runs without a webview, a local web server or an account.
+A small, ad-free Windows 11 widget app. Version 0.8 uses Rust, Win32 layered windows and GDI+. It runs without a webview, a local web server or an account.
 
 Dunes is free, open source and built by one person. If it makes your desktop a nicer place, you can [buy me a coffee](https://buymeacoffee.com/haaardikkk).
 
@@ -71,7 +71,7 @@ Use the moon or sun button in the gallery header to switch themes. Right-click a
 
 ![New widgets in dark mode](dark.png)
 
-### 47 built-in widgets and Custom studio
+### 67 built-in widgets and Custom studio
 
 | Widget | Behavior |
 | --- | --- |
@@ -95,12 +95,41 @@ Use the moon or sun button in the gallery header to switch themes. Right-click a
 | Storage, Uptime | Click to alternate free and used disk space or hours and days |
 | Countdown, Tally, Hydration | Target date, configurable counting step, daily glass goal. Click left or right to subtract or add. |
 | Breathe | Breathing animation with adjustable duration. Click to pause or resume. |
-| Picture slide, Match pairs, Light grid, Dice | Slide 3 × 3 or 4 × 4 pieces or swap any two, over seven scenes or your own photo (each new game brings the next scene), find matching numbers, switch off lights by toggling neighbors, or roll a die. Use the eye to reveal the original landscape and tap it again to continue. Use the circular arrow to restart. |
+| Picture slide, Match pairs, Light grid, Dice | Slide 3 × 3 or 4 × 4 pieces or swap any two, over seven scenes or your own photo (each new game brings the next scene), find matching pictures, switch off lights by toggling neighbors, or roll a die. Use the eye to reveal the original landscape and tap it again to continue. Use the circular arrow to restart. |
 | Stocks | Multiple symbols, exchange hours, intraday prices and daily percentage change |
 | News | Picture, headline and source, styled like the player. Click to read the article in your browser, use the arrows for the next one. See [News](#news). |
 | Messages | Texts from your phone through Windows Phone Link, and chats from apps such as WhatsApp or Telegram. See below. |
 | Inbox, Agenda, Next meeting, Teams chats, WhatsApp | Your accounts on the desktop. Inbox, Agenda and Teams chats are tall cards that scroll and load more as you go. A click opens the message or event in the browser, the small arrow answers from the desktop. See [Accounts](#accounts). |
+| Word clock, World cities, Day dial | The time in words, up to four cities with their daylight saving, and the whole day as one ring |
+| Focus rounds | 25 minutes of work, a short break, and a long one after every fourth round. Click to start or pause. |
+| Big days | Birthdays, trips and exams in order, with the days until each |
+| Coffee tracker | Tap what you drank. It shows the caffeine still active, using a half-life of five hours, and when it falls low enough for sleep. A rule of thumb, not medical advice. |
+| Spending, Bills, Habits | Press **+** and type "Lunch 13.50" or "Rent 900 1". Budgets, days until a payment, and streaks are worked out on your PC and stay there. |
+| Invoice maker | Set the customer, add items, press **Save PDF**. The file lands in `Documents\Dunes invoices`. Check the tax rules of your country yourself. |
+| Currency | The rate of two currencies and its last six weeks |
+| PC rings | Processor, memory, storage and battery as four rings |
+| Flight tracker, Planes overhead, Space station | Live positions. See [Web and travel](#web-and-travel). |
+| GitHub, Project stars, YouTube, Latest videos, LinkedIn | Public numbers of a profile, project or channel. See [Web and travel](#web-and-travel). |
 | Custom studio | Editable scripts for new interactive or animated widgets |
+
+### Web and travel
+
+These widgets ask public services, only while you can see them. None needs an account.
+
+| Widget | You type | Asked service |
+| --- | --- | --- |
+| Flight tracker | A flight number such as LH400 | [adsbdb](https://www.adsbdb.com/) for the route, [adsb.lol](https://www.adsb.lol/) for the position |
+| Planes overhead | A city | adsb.lol, with Open-Meteo for the city |
+| Space station | Nothing | [wheretheiss.at](https://wheretheiss.at/) |
+| GitHub, Project stars | A user name, or owner/project | GitHub, public pages only |
+| YouTube, Latest videos | A channel's @name or link | YouTube's public feed |
+| Currency | Two currency codes | [Frankfurter](https://frankfurter.dev/) |
+
+A plane is only visible while volunteers receive its signal, so there are gaps over oceans. Some routes are missing or out of date. Do not plan a trip by it.
+
+**Subscribers.** YouTube gives the exact figure only to people with their own free key for the YouTube Data API. Click the YouTube widget to paste one. It is encrypted with Windows for your user. Without a key the widget shows the latest video and its views.
+
+**LinkedIn.** LinkedIn has no public way to read followers. You note the number down now and then, and the widget draws how it grows and opens your page.
 
 ### Watchlists
 

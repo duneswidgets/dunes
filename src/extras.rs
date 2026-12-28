@@ -331,6 +331,19 @@ fn water(c: &mut Canvas, t: &Tile, now: &DateTime<Local>, goal: i64, v: i64) {
     c.center(&format!("{v} of {goal}"), 90., 145., 92., 17., 1, WHITE);
     c.center("glasses", 90., 162., 92., 11., 0, 0xb8ffffff);
 }
+/// The last round number a counter has passed and the next one: 10, 50, 100, 500...
+pub fn marks(n: i64) -> (i64, i64) {
+    let (mut last, mut next) = (0, 10);
+    while next <= n && next < 1_000_000 {
+        last = next;
+        next *= if next.to_string().starts_with('5') {
+            2
+        } else {
+            5
+        };
+    }
+    (last, next)
+}
 pub fn paint(c: &mut Canvas, t: &Tile, now: &DateTime<Local>) {
     let s = &t.spec;
     let k = t.kind();
@@ -364,20 +377,37 @@ pub fn paint(c: &mut Canvas, t: &Tile, now: &DateTime<Local>) {
             // The old number rolls out of the way of the new one.
             let p = live::since(t, now, 420.);
             let up = if t.count as f32 >= t.from { 1. } else { -1. };
-            let size = if t.count.abs() > 9_999_999 {
-                26.
-            } else if t.count.abs() > 9999 {
-                36.
-            } else {
-                54.
+            // A ring fills up to the next round number.
+            let small = (0..1000).contains(&t.count);
+            if small {
+                let (last, next) = marks(t.count);
+                let at = t.from + (t.count as f32 - t.from) * p;
+                let part = ((at - last as f32) / (next - last) as f32).clamp(0., 1.);
+                let light = mix(accent, 0xffffffff, 0.45);
+                c.arc(90., 72., 41., 0., 360., 6., 0x1cffffff);
+                if part > 0. {
+                    c.sweep(90., 72., 41., -90., 360. * part, 6., light, accent);
+                    let a = (part * 360. - 90.).to_radians();
+                    let (x, y) = (90. + 41. * a.cos(), 72. + 41. * a.sin());
+                    c.glow(x, y, 13., fade(accent, 0.8));
+                    c.dot(x, y, 4., WHITE);
+                }
+            }
+            let size = match t.count.abs() {
+                0..=99 => 42.,
+                100..=999 => 32.,
+                1000..=9999 => 54.,
+                10_000..=9_999_999 => 36.,
+                _ => 26.,
             };
+            let mid = if small { 71. } else { 77. };
             let st = c.save(0., 0., 1.);
-            c.clip_box(8., 44., 164., 66.);
+            c.clip_box(8., mid - 33., 164., 66.);
             if p < 1. && t.from != t.count as f32 {
                 c.center(
                     &format!("{:.0}", t.from),
                     90.,
-                    77. - up * 46. * p,
+                    mid - up * 46. * p,
                     164.,
                     size,
                     1,
@@ -386,14 +416,14 @@ pub fn paint(c: &mut Canvas, t: &Tile, now: &DateTime<Local>) {
                 c.center(
                     &t.count.to_string(),
                     90.,
-                    77. + up * 46. * (1. - p),
+                    mid + up * 46. * (1. - p),
                     164.,
                     size,
                     1,
                     fade(0xffffffff, p),
                 );
             } else {
-                c.center(&t.count.to_string(), 90., 77., 164., size, 1, WHITE);
+                c.center(&t.count.to_string(), 90., mid, 164., size, 1, WHITE);
             }
             c.restore(st);
             for (x, icon) in [(45., "\u{E738}"), (135., "\u{E710}")] {
@@ -473,6 +503,8 @@ pub fn paint(c: &mut Canvas, t: &Tile, now: &DateTime<Local>) {
                 )
             } != 0
                 && total > 0;
+            #[cfg(test)]
+            let (total, free) = (512u64 << 30, 171u64 << 30);
             let used = if ok {
                 1. - free as f32 / total as f32
             } else {

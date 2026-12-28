@@ -25,6 +25,7 @@ pub fn relax() {
     crate::games::relax();
     crate::media::relax();
     crate::news::relax();
+    crate::online::relax();
     crate::orbit::relax();
     crate::draw::relax();
 }
@@ -751,6 +752,9 @@ fn zone(c: &mut Canvas, t: &Tile, w: f32, name: &str, d: chrono::NaiveDateTime, 
         c.glow(w * 0.75 + 12. * (t * 0.4).sin(), 40., 90., 0x30ffffff);
         c.glow(w * 0.2, 160. + 10. * (t * 0.3).cos(), 90., fade(a, 0.6));
     }
+    if t.kind() == Digital {
+        return stacked(c, t, name, d);
+    }
     // A rectangle has its details on the right.
     let x = if t.roomy() { 15. } else { w / 2. - 80. };
     c.cast(name, x, 33., 160., 14.5, 1, 0xf2ffffff, 1);
@@ -776,6 +780,106 @@ fn zone(c: &mut Canvas, t: &Tile, w: f32, name: &str, d: chrono::NaiveDateTime, 
         d.format("%a, %b %-d")
     };
     c.cast(&detail.to_string(), x, 151., 160., 14., 1, WHITE, 1);
+}
+/// Hours over minutes in large figures. The seconds run around the edge of the card.
+fn stacked(c: &mut Canvas, t: &Tile, name: &str, d: chrono::NaiveDateTime) {
+    let s = &t.spec;
+    let (w, h) = (c.card, 180.);
+    c.blend(
+        0.,
+        0.,
+        180.,
+        h,
+        0.,
+        0.,
+        &[(0., 0x30081630), (1., 0x00081630)],
+    );
+    let hour = d.format(if s.twelve { "%-I" } else { "%H" }).to_string();
+    c.cast(&hour, 13., 63., 116., 74., 1, WHITE, 0);
+    let minute = d.format("%M").to_string();
+    c.cast(&minute, 13., 124., 116., 74., 1, 0xc4ffffff, 0);
+    // The sun may stand right behind the date.
+    c.glow(150., 52., 52., 0x9c0a2450);
+    let day = d.format("%a").to_string().to_uppercase();
+    c.cast(&day, 116., 41., 48., 12.5, 1, 0xf0ffffff, 2);
+    c.cast(
+        &d.format("%-d").to_string(),
+        104.,
+        62.,
+        61.,
+        27.,
+        1,
+        WHITE,
+        2,
+    );
+    let low = match (s.seconds, s.twelve) {
+        (true, _) => d.format("%S").to_string(),
+        (false, true) => d.format("%p").to_string(),
+        _ => String::new(),
+    };
+    if low.is_empty() {
+        // Only a name someone chose is worth the space.
+        if name != Digital.name() {
+            c.cast(name, 104., 145., 61., 11.5, 1, 0xd0ffffff, 2);
+        }
+    } else {
+        c.cast(&low, 104., 142., 61., 21., 1, WHITE, 2);
+    }
+    if s.motion == Motion::Still && !s.seconds {
+        return;
+    }
+    // Walk around the card from the middle of its upper edge.
+    let (inset, r) = (5.5, R - 5.5);
+    let (a, b) = (w - 2. * inset, h - 2. * inset);
+    let quarter = r * std::f32::consts::FRAC_PI_2;
+    let runs = [
+        a / 2. - r,
+        quarter,
+        b - 2. * r,
+        quarter,
+        a - 2. * r,
+        quarter,
+        b - 2. * r,
+        quarter,
+        a / 2. - r,
+    ];
+    let all: f32 = runs.iter().sum();
+    let place = |mut u: f32| {
+        let (l, t, r2, b2) = (inset, inset, inset + a, inset + b);
+        for (i, len) in runs.iter().enumerate() {
+            if u > *len && i < 8 {
+                u -= len;
+                continue;
+            }
+            let turn = |x: f32, y: f32, from: f32| {
+                let g = from + u / r;
+                (x + r * g.cos(), y + r * g.sin())
+            };
+            use std::f32::consts::{FRAC_PI_2, PI};
+            return match i {
+                0 => (w / 2. + u, t),
+                1 => turn(r2 - r, t + r, -FRAC_PI_2),
+                2 => (r2, t + r + u),
+                3 => turn(r2 - r, b2 - r, 0.),
+                4 => (r2 - r - u, b2),
+                5 => turn(l + r, b2 - r, FRAC_PI_2),
+                6 => (l, b2 - r - u),
+                7 => turn(l + r, t + r, PI),
+                _ => (l + r + u, t),
+            };
+        }
+        (w / 2., t)
+    };
+    let part = (d.second() as f32 + d.nanosecond().min(999_999_999) as f32 / 1e9) / 60.;
+    let end = all * part;
+    let steps = (end / 4.).ceil().max(1.) as usize;
+    let path: Vec<_> = (0..=steps)
+        .map(|i| place(end * i as f32 / steps as f32))
+        .collect();
+    c.stroke(&path, 2.6, 0xb8ffffff, false);
+    let (x, y) = path[steps];
+    c.glow(x, y, 12., 0xc0fff0c0);
+    c.dot(x, y, 3.6, WHITE);
 }
 fn digital(c: &mut Canvas, t: &Tile, now: &DateTime<Local>) {
     let mut s = Sky::local(now);
@@ -983,9 +1087,11 @@ pub fn paint(c: &mut Canvas, t: &Tile, time: &DateTime<Local>) {
             Wind | Sun | Moon | Forecast | Flip | Orbit | Aurora | Aquarium | Lava | Network
             | Year | Music => live::paint(c, t, time),
             Sketch => crate::sketch::paint(c, t),
+            k if crate::more::mine(k) => crate::more::paint(c, t, time, dark),
             _ => crate::extras::paint(c, t, time),
         }
-        if t.roomy() && !(k == Custom && crate::studio::roams(s)) {
+        let whole = crate::more::mine(k) || k == Custom && crate::studio::roams(s);
+        if t.roomy() && !whole {
             crate::panel::paint(c, t, time, dark);
         }
     }

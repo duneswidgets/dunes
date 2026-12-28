@@ -2,6 +2,7 @@
 #![allow(clippy::too_many_arguments)]
 mod about;
 mod account;
+mod atlas;
 mod calendar;
 mod community;
 mod connect;
@@ -10,18 +11,22 @@ mod custom;
 mod daily;
 mod draw;
 mod extras;
+mod faces;
 mod fill;
 mod gallery;
 mod games;
 mod glass;
 mod inbox;
+mod ledger;
 mod link;
 mod live;
 mod market;
 mod media;
 mod model;
+mod more;
 mod native;
 mod news;
+mod online;
 mod orbit;
 mod panel;
 mod popup;
@@ -165,6 +170,7 @@ fn sample(k: Kind) -> Tile {
         | Kind::Meeting
         | Kind::Chats
         | Kind::Whatsapp => t.file = "sample".into(),
+        k if more::mine(k) => more::sample(&mut t, &Local::now()),
         _ => (),
     }
     t
@@ -1113,6 +1119,16 @@ impl App {
                 changed |= todo::sweep(t, ms);
                 delay = delay.min(90);
             }
+            if ledger::ended(t, now.timestamp()) {
+                changed = true;
+                rang = Some(i);
+                self.keys[i] = None;
+                windows_sys::Win32::System::Diagnostics::Debug::MessageBeep(MB_ICONASTERISK);
+            }
+            if let (Kind::Focus, Some(end)) = (t.kind(), t.anchor) {
+                let left = end.saturating_sub(now.timestamp());
+                delay = delay.min((left.clamp(0, 3600) * 1000) as u32);
+            }
             if let (Kind::Timer, Some(end)) = (t.kind(), t.anchor) {
                 if end <= now.timestamp() {
                     t.anchor = None;
@@ -1173,6 +1189,11 @@ impl App {
                 news::want(t, now.timestamp());
                 delay = delay.min(30000);
             }
+            if online::mine(t.kind()) {
+                online::want(t, now.timestamp());
+                changed |= online::remember(t, &now);
+                delay = delay.min(15000);
+            }
             if t.kind() == Kind::Quote && daily::automatic(t) {
                 daily::want(&now);
             }
@@ -1224,6 +1245,7 @@ impl App {
                 Kind::CpuDog
                     | Kind::Cpu
                     | Kind::Memory
+                    | Kind::Rings
                     | Kind::Battery
                     | Kind::Network
                     | Kind::Custom
@@ -1387,6 +1409,7 @@ impl App {
             if custom::field_label(spec).is_some() {
                 let second = match spec.kind {
                     Kind::Timer => spec.minutes.to_string(),
+                    Kind::Focus => format!("{} / {}", spec.minutes, spec.text),
                     Kind::Custom => spec.script.replace('\n', "\r\n"),
                     _ => spec.text.clone(),
                 };
@@ -1452,6 +1475,11 @@ impl App {
             let v = value(self.fields[1]);
             match spec.kind {
                 Kind::Timer => spec.minutes = v.parse().unwrap_or(0),
+                Kind::Focus => {
+                    let (work, rest) = v.split_once('/').unwrap_or((&v, "5"));
+                    spec.minutes = work.trim().parse().unwrap_or(0);
+                    spec.text = rest.trim().into();
+                }
                 Kind::Custom => spec.script = v.replace("\r\n", "\n"),
                 _ => spec.text = v,
             }
@@ -1544,6 +1572,11 @@ impl App {
                 (new.stack, new.under, new.count) = (t.stack, t.under, 0);
                 if new.kind() == Kind::Whatsapp {
                     new.count = t.count;
+                }
+                // Records stay when only the words around them change.
+                let same = !online::mine(new.kind()) || new.spec.text == t.spec.text;
+                if new.kind() == t.kind() && more::mine(new.kind()) && same {
+                    (new.log, new.count) = (std::mem::take(&mut t.log), t.count);
                 }
                 *t = new
             } else {
@@ -1648,6 +1681,20 @@ impl App {
                 }
                 return;
             }
+            k if more::mine(k) => match more::press(t, x, y, &Local::now()) {
+                more::Press::Nothing => (),
+                more::Press::Ask(what) => return self.ask_line(i, what),
+                more::Press::Print => return self.print_invoice(i),
+                more::Press::Open(address) => {
+                    // A double click opens it once.
+                    let ms = clock_ms();
+                    if self.opened.0 != address || ms - self.opened.1 > 700 {
+                        launch(&address);
+                    }
+                    self.opened = (address, ms);
+                    return;
+                }
+            },
             _ => (),
         }
         let now = Local::now();
@@ -1671,6 +1718,25 @@ impl App {
         self.keys[i] = None;
         self.tick();
         self.frame_pane();
+    }
+    /// Write the invoice to the documents of this account and show it there.
+    unsafe fn print_invoice(&mut self, i: usize) {
+        let t = &mut self.layout.tiles[i];
+        let name = format!("Invoice {:04}", t.count.clamp(0, 9998) + 1);
+        let made = ledger::pdf(t, &Local::now()).and_then(|data| save_document(&name, &data));
+        match made {
+            Ok(path) => {
+                t.page = 1;
+                t.transition = clock_ms();
+                self.persist();
+                self.next_check = 0;
+                self.keys[i] = None;
+                self.tick();
+                self.frame_pane();
+                reveal(&path);
+            }
+            Err(e) => message(self.home, &format!("The invoice was not saved.\n{e}")),
+        }
     }
     /// Where a card sits on the glass pane.
     fn pane_spot(&self, i: usize) -> Option<(f32, f32)> {
@@ -1759,6 +1825,7 @@ impl App {
             }
             Kind::Timer | Kind::Stopwatch => t.toggle(Local::now().timestamp()),
             Kind::Reminders => todo::click(t, x, y, clock_ms()),
+            k if more::mine(k) => more::tap(t, x, y, &Local::now()),
             k if widgets::two_faced(k) && !t.roomy() => t.page ^= 1,
             _ => (),
         }
@@ -2500,8 +2567,9 @@ impl App {
             LINKED => {
                 // News from an account. What shows it melts over to the new state.
                 for (i, t) in self.layout.tiles.iter_mut().enumerate() {
-                    let ours =
-                        social::needs(t) != 0 || matches!(t.kind(), Kind::Whatsapp | Kind::News);
+                    let ours = social::needs(t) != 0
+                        || matches!(t.kind(), Kind::Whatsapp | Kind::News)
+                        || online::mine(t.kind());
                     if !ours || t.under {
                         continue;
                     }

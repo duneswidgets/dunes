@@ -239,6 +239,13 @@ fn keep(v: &Vault) -> Result<(), String> {
         .and_then(|_| std::fs::rename(&tmp, &path))
         .map_err(|e| e.to_string())
 }
+/// Encrypt a key that someone typed in, or read it back. Only this Windows user can.
+pub fn seal(data: &[u8]) -> Option<Vec<u8>> {
+    protect(data, false)
+}
+pub fn unseal(data: &[u8]) -> Option<Vec<u8>> {
+    protect(data, true)
+}
 /// Ties the file to this purpose, besides this Windows user.
 const SALT: &[u8] = b"Dunes accounts 1";
 /// Encrypt for this Windows user, or open what was encrypted that way.

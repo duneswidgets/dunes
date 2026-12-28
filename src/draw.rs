@@ -859,6 +859,10 @@ impl Canvas {
     }
     /// Decode an image and keep its centered square at `side` pixels.
     pub fn from_image(data: &[u8], side: i32) -> Option<Canvas> {
+        Self::cut(data, side, side)
+    }
+    /// Decode an image and keep the largest centered part with the shape of `wide` by `high`.
+    pub fn cut(data: &[u8], wide: i32, high: i32) -> Option<Canvas> {
         if data.is_empty() {
             return None;
         }
@@ -878,20 +882,21 @@ impl Canvas {
             // A small file can claim a size that would fill the memory once unpacked.
             let fits = (1..=120_000_000).contains(&(w as u64 * h as u64));
             let c = fits.then(|| {
-                let c = Canvas::new(side, side, 1.);
-                let a = w.min(h) as f32;
+                let c = Canvas::new(wide, high, 1.);
+                let k = (w as f32 / wide as f32).min(h as f32 / high as f32);
+                let (a, b) = (wide as f32 * k, high as f32 * k);
                 GdipSetInterpolationMode(c.g, InterpolationModeHighQualityBicubic);
                 GdipDrawImageRectRect(
                     c.g,
                     img.cast(),
                     0.,
                     0.,
-                    side as f32,
-                    side as f32,
+                    wide as f32,
+                    high as f32,
                     (w as f32 - a) / 2.,
-                    (h as f32 - a) / 2.,
+                    (h as f32 - b) / 2.,
                     a,
-                    a,
+                    b,
                     UnitPixel,
                     null(),
                     0,
